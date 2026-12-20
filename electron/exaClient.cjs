@@ -21,6 +21,23 @@ const RETRYABLE = new Set(['rate_limit_tokens', 'rate_limit_requests', 'rate_lim
 /** Never let anything that looks like an API key reach the UI or logs. */
 const scrub = (t) => t.replace(/exa_sk_\S+/g, 'exa_sk_…');
 
+/** Turn low-level network failures (Chromium net:: codes or Node codes) into a plain cause plus the technical code. */
+function describeNetworkError(e) {
+  const raw = String((e && (e.message || (e.cause && e.cause.message))) || e || '');
+  const code = String((e && (e.code || (e.cause && e.cause.code))) || (raw.match(/(net::)?(ERR_[A-Z_]+)/) || [])[2] || '').replace(/^net::/, '');
+  const hay = `${code} ${raw}`.toUpperCase();
+  const has = (...k) => k.some((x) => hay.includes(x));
+  let cause;
+  if (has('ERR_NAME_NOT_RESOLVED', 'ENOTFOUND', 'EAI_AGAIN', 'ERR_NAME_RESOLUTION')) cause = 'DNS lookup for api.openwist.com failed. Check the internet or DNS, or ask IT to allow this address.';
+  else if (has('ERR_INTERNET_DISCONNECTED', 'ERR_NETWORK_CHANGED', 'ENETUNREACH')) cause = 'No internet connection.';
+  else if (has('TIMEOUT', 'TIMED_OUT', 'ETIMEDOUT')) cause = 'The connection timed out. A firewall, VPN or slow network may be blocking api.openwist.com.';
+  else if (has('ERR_PROXY', 'ERR_TUNNEL', 'PROXY')) cause = 'A proxy problem. Check the proxy settings on this PC.';
+  else if (has('ERR_CERT', 'ERR_SSL', 'CERT_', 'UNABLE_TO_VERIFY', 'SELF_SIGNED', 'DEPTH_ZERO')) cause = 'A security certificate problem. This happens behind a firewall that inspects traffic, or when the PC clock is wrong.';
+  else if (has('ECONNREFUSED', 'ECONNRESET', 'ERR_CONNECTION', 'ERR_EMPTY_RESPONSE', 'ERR_BLOCKED', 'EPIPE')) cause = 'The connection was blocked or reset. Check the firewall, antivirus or VPN.';
+  else cause = 'The request could not be completed.';
+  return { code: code || 'UNKNOWN', cause, text: `${cause} (${code || raw.slice(0, 80) || 'unknown error'})` };
+}
+
 class ExaError extends Error {
   constructor(code, userMessage, retryAfter) {
     super(userMessage);
@@ -77,17 +94,30 @@ function parseSSE(buffer) {
   return { rest, events };
 }
 
-async function streamChat({ fetchImpl = fetch, baseUrl = DEFAULT_BASE, apiKey, model, messages, signal, onDelta, maxTokens = 1800, maxRetries = 2, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+async function streamChat({ fetchImpl = fetch, baseUrl = DEFAULT_BASE, apiKey, model, messages, signal, onDelta, maxTokens = 1800, maxRetries = 2, connectTimeoutMs = 45000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const body = JSON.stringify({ model, messages: validateMessages(messages), stream: true, stream_options: { include_usage: true }, max_tokens: maxTokens });
+  let netRetried = false;
   for (let attempt = 0; ; attempt++) {
+    // One controller per attempt: user cancel OR connect timeout aborts it.
+    const ac = new AbortController();
+    let timedOut = false;
+    const onUserAbort = () => ac.abort();
+    if (signal) { if (signal.aborted) throw new ExaError('cancelled', 'Stopped.'); signal.addEventListener('abort', onUserAbort, { once: true }); }
+    const timer = setTimeout(() => { timedOut = true; ac.abort(); }, connectTimeoutMs);
+    const cleanup = () => { clearTimeout(timer); if (signal) signal.removeEventListener('abort', onUserAbort); };
     let res;
     try {
-      res = await fetchImpl(`${baseUrl}/chat/completions`, { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body, signal });
+      res = await fetchImpl(`${baseUrl}/chat/completions`, { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body, signal: ac.signal });
     } catch (e) {
+      cleanup();
       if (signal && signal.aborted) throw new ExaError('cancelled', 'Stopped.');
-      throw new ExaError('network', 'Cannot reach Exa. Check the internet connection.');
+      const d = timedOut ? { code: 'ERR_TIMED_OUT', cause: '', text: describeNetworkError({ message: 'ERR_TIMED_OUT' }).text } : describeNetworkError(e);
+      if (!netRetried && !timedOut) { netRetried = true; await sleep(1000); continue; } // one quiet retry for a transient reset
+      throw new ExaError('network', `Cannot reach Exa. ${d.text}`);
     }
+    clearTimeout(timer);
     if (!res.ok) {
+      cleanup();
       const err = await errorFrom(res);
       if ((RETRYABLE.has(err.code) || res.status === 503) && attempt < maxRetries) {
         await sleep(Math.min(20, err.retryAfter || 2) * 1000 + Math.random() * 1000);
@@ -117,18 +147,39 @@ async function streamChat({ fetchImpl = fetch, baseUrl = DEFAULT_BASE, apiKey, m
       }
     } catch (e) {
       if (signal && signal.aborted) throw new ExaError('cancelled', 'Stopped.');
-      throw new ExaError('network', 'The connection to Exa was interrupted.');
-    }
+      throw new ExaError('network', `The connection to Exa was interrupted. ${describeNetworkError(e).text}`);
+    } finally { cleanup(); }
     return { text, usage, finishReason };
   }
 }
 
 async function listModels({ fetchImpl = fetch, baseUrl = DEFAULT_BASE, apiKey }) {
   let res;
-  try { res = await fetchImpl(`${baseUrl}/models`, { headers: { Authorization: `Bearer ${apiKey}` } }); } catch { throw new ExaError('network', 'Cannot reach Exa. Check the internet connection.'); }
+  try { res = await fetchImpl(`${baseUrl}/models`, { headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(20000) }); } catch (e) { throw new ExaError('network', `Cannot reach Exa. ${describeNetworkError(e).text}`); }
   if (!res.ok) throw await errorFrom(res);
   const j = await res.json();
   return (j.data || []).map((m) => m.id).filter(Boolean);
 }
 
-module.exports = { scrub, streamChat, listModels, validateMessages, parseSSE, ExaError, DEFAULT_BASE, FRIENDLY };
+/** Step-by-step reachability check. Reports pass/fail only; never returns the key. */
+async function diagnose({ fetchImpl = fetch, baseUrl = DEFAULT_BASE, apiKey, resolveProxy }) {
+  const steps = [];
+  if (resolveProxy) {
+    try { const p = await resolveProxy(baseUrl); steps.push({ name: 'Proxy for this PC', ok: true, detail: p === 'DIRECT' ? 'None (direct connection)' : p }); }
+    catch { steps.push({ name: 'Proxy for this PC', ok: true, detail: 'Could not be determined' }); }
+  }
+  try {
+    const t = Date.now();
+    const r = await fetchImpl(`${baseUrl}/models`, { signal: AbortSignal.timeout(15000) });
+    steps.push({ name: 'Reach api.openwist.com', ok: true, detail: `Reached the server (HTTP ${r.status}, ${Date.now() - t} ms)${r.status === 401 ? ', which asks for a key as expected' : ''}` });
+  } catch (e) {
+    steps.push({ name: 'Reach api.openwist.com', ok: false, detail: describeNetworkError(e).text });
+    return steps;
+  }
+  if (!apiKey) { steps.push({ name: 'API key', ok: false, detail: 'No key saved yet' }); return steps; }
+  try { const ids = await listModels({ fetchImpl, baseUrl, apiKey }); steps.push({ name: 'API key accepted', ok: true, detail: `${ids.length} model(s) available` }); }
+  catch (e) { steps.push({ name: 'API key accepted', ok: false, detail: e.userMessage || 'Rejected' }); }
+  return steps;
+}
+
+module.exports = { diagnose, describeNetworkError, scrub, streamChat, listModels, validateMessages, parseSSE, ExaError, DEFAULT_BASE, FRIENDLY };

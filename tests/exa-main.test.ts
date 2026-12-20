@@ -6,7 +6,7 @@ import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { createVault } = require('../electron/vault.cjs');
-const { streamChat, validateMessages, parseSSE, listModels } = require('../electron/exaClient.cjs');
+const { streamChat, validateMessages, parseSSE, listModels, describeNetworkError, diagnose } = require('../electron/exaClient.cjs');
 
 const KEY = 'exa_sk_TESTKEY1234567890abcd';
 // Stand-in for Electron safeStorage: reversible "encryption" that is not plaintext.
@@ -135,7 +135,7 @@ describe('Exa client', () => {
     expect(leak).not.toContain('TESTKEY');
   });
   it('reports network failure and supports cancellation', async () => {
-    await expect(streamChat({ fetchImpl: async () => { throw new Error('ENOTFOUND'); }, apiKey: KEY, model: 'exa-sage', messages: msgs })).rejects.toMatchObject({ code: 'network' });
+    await expect(streamChat({ fetchImpl: async () => { throw new Error('ENOTFOUND'); }, apiKey: KEY, model: 'exa-sage', messages: msgs, sleep: async () => {} })).rejects.toMatchObject({ code: 'network' });
     const ctrl = new AbortController(); ctrl.abort();
     await expect(streamChat({ fetchImpl: async () => { throw new Error('aborted'); }, apiKey: KEY, model: 'exa-sage', messages: msgs, signal: ctrl.signal })).rejects.toMatchObject({ code: 'cancelled' });
   });
@@ -154,5 +154,41 @@ describe('Exa client', () => {
   it('lists models for connection testing', async () => {
     const ids = await listModels({ fetchImpl: async () => new Response(JSON.stringify({ data: [{ id: 'exa-swift' }, { id: 'exa-sage' }] })), apiKey: KEY });
     expect(ids).toEqual(['exa-swift', 'exa-sage']);
+  });
+});
+
+describe('Exa client: connection problems are explained, not hidden', () => {
+  it('classifies Chromium and Node network errors into plain causes with the technical code', () => {
+    const cases: [string, RegExp][] = [
+      ['net::ERR_NAME_NOT_RESOLVED', /DNS lookup/], ['getaddrinfo ENOTFOUND api.openwist.com', /DNS lookup/],
+      ['net::ERR_INTERNET_DISCONNECTED', /No internet/], ['net::ERR_CONNECTION_TIMED_OUT', /timed out/],
+      ['net::ERR_PROXY_CONNECTION_FAILED', /proxy/i], ['net::ERR_CERT_AUTHORITY_INVALID', /certificate/],
+      ['net::ERR_CONNECTION_RESET', /blocked or reset/], ['read ECONNRESET', /blocked or reset/],
+    ];
+    for (const [raw, re] of cases) { const d = describeNetworkError(new Error(raw)); expect(d.text).toMatch(re); expect(d.text).toMatch(/\(.+\)$/); }
+    expect(describeNetworkError({ message: 'fetch failed', cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } }).text).toMatch(/timed out/);
+  });
+  it('surfaces the real cause in the user message', async () => {
+    await expect(streamChat({ fetchImpl: async () => { throw new Error('net::ERR_CERT_COMMON_NAME_INVALID'); }, apiKey: KEY, model: 'exa-sage', messages: msgs, sleep: async () => {} }))
+      .rejects.toMatchObject({ code: 'network', userMessage: expect.stringMatching(/Cannot reach Exa\. A security certificate problem.*ERR_CERT_COMMON_NAME_INVALID/) });
+  });
+  it('quietly retries one transient failure, then succeeds', async () => {
+    let n = 0;
+    const r = await streamChat({ fetchImpl: async () => { if (++n === 1) throw new Error('net::ERR_CONNECTION_RESET'); return sse([frame({ choices: [{ delta: { content: 'ok' } }] }) + 'data: [DONE]\n\n']); }, apiKey: KEY, model: 'exa-sage', messages: msgs, sleep: async () => {} });
+    expect(r.text).toBe('ok'); expect(n).toBe(2);
+  });
+  it('gives up with a timeout message when the server never answers', async () => {
+    await expect(streamChat({ fetchImpl: (_u: string, init: RequestInit) => new Promise((_r, rej) => { (init.signal as AbortSignal).addEventListener('abort', () => rej(new Error('aborted'))); }), apiKey: KEY, model: 'exa-sage', messages: msgs, connectTimeoutMs: 30, sleep: async () => {} }))
+      .rejects.toMatchObject({ code: 'network', userMessage: expect.stringMatching(/timed out/) });
+  });
+  it('diagnose reports each step and never returns the key', async () => {
+    const ok = await diagnose({ fetchImpl: async (u: string) => (u.endsWith('/models') && !u.includes('x') ? new Response('{}', { status: 401 }) : new Response('{}', { status: 401 })), apiKey: null, resolveProxy: async () => 'DIRECT' });
+    expect(ok.map((s: { name: string }) => s.name)).toEqual(['Proxy for this PC', 'Reach api.openwist.com', 'API key']);
+    expect(ok[1]).toMatchObject({ ok: true }); expect(ok[1].detail).toMatch(/HTTP 401.*as expected/);
+    const down = await diagnose({ fetchImpl: async () => { throw new Error('net::ERR_NAME_NOT_RESOLVED'); }, apiKey: KEY });
+    expect(down).toHaveLength(1); expect(down[0]).toMatchObject({ ok: false }); expect(down[0].detail).toMatch(/DNS/);
+    const good = await diagnose({ fetchImpl: async (_u: string, init?: RequestInit) => (init?.headers ? new Response(JSON.stringify({ data: [{ id: 'exa-sage' }] })) : new Response('{}', { status: 401 })), apiKey: KEY });
+    expect(good[good.length - 1]).toMatchObject({ name: 'API key accepted', ok: true });
+    expect(JSON.stringify([ok, down, good])).not.toContain('TESTKEY');
   });
 });

@@ -30,3 +30,17 @@ Never sent: API key, owners' names, evidence references, month notes, audit trai
 ## Testing
 - `npm test` covers the vault (encryption, passcode, lockout), the streaming client (chunking, retry, error mapping, cancel), the context builder (figures, exclusions, size) and the advice splitter.
 - `scripts/e2e/`: a mock of the documented Exa API plus a Playwright script that drives the real Electron app (setup, streaming, advice label, admin lock, rejected key, key never visible to the UI or on disk). Needs Linux with xvfb; not part of the Windows CI build.
+
+## Troubleshooting: "Cannot reach Exa"
+The message now names the cause and its technical code, for example `Cannot reach Exa. DNS lookup for api.openwist.com failed. (ERR_NAME_NOT_RESOLVED)`. Click **Diagnose connection** (under the error, or in Settings) to run three checks: the PC's proxy, reaching api.openwist.com, and whether the saved key is accepted.
+
+| Cause shown | What to do |
+|---|---|
+| DNS lookup failed | Check the internet; try another network or DNS; ask IT to allow `api.openwist.com`. |
+| Timed out / blocked or reset | Firewall, antivirus or VPN is blocking it. Allow `api.openwist.com` on port 443 for the app. |
+| Proxy problem | The app follows the Windows proxy settings. Fix them in Windows Settings, then retry. |
+| Certificate problem | A firewall that inspects traffic, or the PC clock is wrong. Correct the date and time, or ask IT to trust the firewall certificate. |
+| "key was rejected" | The key was mistyped or revoked. Admin: Settings, replace the key. |
+| "no credit left" / cap reached | Top up or raise the cap in the Openwist console. |
+
+The app uses Chromium's network stack (the same one a browser uses), so it follows system proxy and certificate settings. It retries one transient reset by itself and gives up after 45 seconds of silence.

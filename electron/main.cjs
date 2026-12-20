@@ -1,12 +1,12 @@
 // Openwist Management Dashboard — Electron main process.
 // Responsibilities: window lifecycle, file dialogs, autosave, PDF export. All finance logic lives in the renderer.
-const { app, BrowserWindow, dialog, ipcMain, shell, Menu, safeStorage } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, shell, Menu, safeStorage, net, session } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 
 const { createVault } = require('./vault.cjs');
-const { streamChat, listModels, DEFAULT_BASE } = require('./exaClient.cjs');
+const { streamChat, listModels, diagnose, DEFAULT_BASE } = require('./exaClient.cjs');
 
 const isDev = !!process.env.VITE_DEV_SERVER_URL;
 let win = null;
@@ -158,6 +158,8 @@ const guard = (fn) => async (e, arg) => {
   if (!fromWindow(e)) return { ok: false, code: 'denied', message: 'Not allowed.' };
   try { return { ok: true, ...(await fn(arg, e)) }; } catch (err) { return { ok: false, code: err.code || 'error', message: err.userMessage || err.message || 'Something went wrong.' }; }
 };
+// Chromium's network stack honours the Windows proxy, PAC scripts and certificate store; Node's fetch does not.
+const exaFetch = (url, init) => net.fetch(url, init);
 const inflight = new Map();
 
 ipcMain.handle('exa:status', guard(() => ({ status: getVault().status() })));
@@ -171,9 +173,12 @@ ipcMain.handle('exa:test', guard(async () => {
   if (!v.status().unlocked) { const e = new Error('Admin sign-in required.'); e.code = 'not_admin'; throw e; }
   const key = v.getKey();
   if (!key) { const e = new Error('No API key saved.'); e.code = 'not_configured'; throw e; }
-  const models = await listModels({ baseUrl: exaBase(), apiKey: key });
+  const models = await listModels({ fetchImpl: exaFetch, baseUrl: exaBase(), apiKey: key });
   return { models };
 }));
+ipcMain.handle('exa:diagnose', guard(async () => ({
+  steps: await diagnose({ fetchImpl: exaFetch, baseUrl: exaBase(), apiKey: getVault().getKey(), resolveProxy: (u) => session.defaultSession.resolveProxy(u) }),
+})));
 ipcMain.handle('exa:cancel', (e, id) => { if (fromWindow(e)) { const c = inflight.get(id); if (c) c.abort(); } });
 ipcMain.handle('exa:chat', async (e, { requestId, messages }) => {
   if (!fromWindow(e)) return { ok: false, code: 'denied', message: 'Not allowed.' };
@@ -183,7 +188,7 @@ ipcMain.handle('exa:chat', async (e, { requestId, messages }) => {
   inflight.set(requestId, ctrl);
   try {
     const r = await streamChat({
-      baseUrl: exaBase(), apiKey: key, model: getVault().getModel(), messages, signal: ctrl.signal,
+      fetchImpl: exaFetch, baseUrl: exaBase(), apiKey: key, model: getVault().getModel(), messages, signal: ctrl.signal,
       onDelta: (delta) => { if (!e.sender.isDestroyed()) e.sender.send('exa:chunk', { requestId, delta }); },
     });
     return { ok: true, usage: r.usage || null, finishReason: r.finishReason || null };
