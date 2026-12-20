@@ -44,3 +44,22 @@ The message now names the cause and its technical code, for example `Cannot reac
 | "no credit left" / cap reached | Top up or raise the cap in the Openwist console. |
 
 The app uses Chromium's network stack (the same one a browser uses), so it follows system proxy and certificate settings. It retries one transient reset by itself and gives up after 45 seconds of silence.
+
+## Report studio (intelligent reports)
+Sidebar: **Reporting, Report studio** (or press Ctrl+K and type "studio").
+
+How it stays trustworthy:
+- **The app owns the numbers.** Every table and chart is computed by the engine and frozen into the report. Exa never types a table.
+- **Exa writes the narrative only**, one section at a time, from the same data block the chat uses, under strict rules: quote figures exactly, cite the source, never invent, say what is missing.
+- **Figure check.** Every figure in the narrative is compared with the data and the report tables. Any figure not found is highlighted in amber and counted ("2 to check"). It may be a valid calculation, but a person should confirm it.
+- **Advice is separated.** Recommendation sections sit in an amber ADVICE block with the disclaimer, in the preview, the PDF and the Markdown copy.
+- **You stay in control.** Edit any section's text, redo any section, add extra instructions, choose audience (Board, Investors, Management team) and length (Brief, Standard, Detailed). Reports are saved inside the project file, with an audit entry.
+
+Templates: Monthly management report (needs a month with actuals), Board outlook, Cash and funding review. Add more in `src/reports/templates.ts`: each section is a title, an instruction for Exa, and optional table and chart builders.
+
+Export: branded PDF (same layout as the preview, without highlights) or Markdown to the clipboard.
+
+## Notes from the Openwist SDK (0.2.0, GitHub: Openwist/openwist-sdk)
+- The app uses only chat completions and model listing, the endpoints documented and proven on api.openwist.com. The SDK's newer media and web-search endpoints are described in its own release notes as not yet verified against the production gateway, and the API reference says tools and search are not part of the API, so nothing depends on them.
+- Behaviour borrowed from the SDK: typed, user-readable errors; never retrying budget errors (402 and caps); retrying only rate-limit and overload responses; trimming conversation history by size.
+- When search or other endpoints are confirmed live, `src/advisor/chat.ts` is the single place to extend.

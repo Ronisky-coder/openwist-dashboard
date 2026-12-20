@@ -21,7 +21,7 @@ contextBridge.exposeInMainWorld('owm', {
     removeKey: () => ipcRenderer.invoke('exa:removeKey'),
     test: () => ipcRenderer.invoke('exa:test'),
     diagnose: () => ipcRenderer.invoke('exa:diagnose'),
-    chat: (requestId, messages) => ipcRenderer.invoke('exa:chat', { requestId, messages }),
+    chat: (requestId, messages, maxTokens) => ipcRenderer.invoke('exa:chat', { requestId, messages, maxTokens }),
     cancel: (requestId) => ipcRenderer.invoke('exa:cancel', requestId),
     onChunk: (cb) => {
       const h = (_e, p) => cb(p);

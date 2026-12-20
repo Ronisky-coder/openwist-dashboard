@@ -26,3 +26,10 @@ export function nowIso(): string {
 export function uid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 }
+
+/** Plain number with a leading minus, rounded exactly like fmtM (same locale rounding), so text and tables always agree. */
+export function fmtPlain(v: number, dp = 2): string {
+  if (!Number.isFinite(v)) return '';
+  const s = Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  return v < 0 && Number(s.replace(/,/g, '')) !== 0 ? `-${s}` : s;
+}

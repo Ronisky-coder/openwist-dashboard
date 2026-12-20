@@ -180,7 +180,7 @@ ipcMain.handle('exa:diagnose', guard(async () => ({
   steps: await diagnose({ fetchImpl: exaFetch, baseUrl: exaBase(), apiKey: getVault().getKey(), resolveProxy: (u) => session.defaultSession.resolveProxy(u) }),
 })));
 ipcMain.handle('exa:cancel', (e, id) => { if (fromWindow(e)) { const c = inflight.get(id); if (c) c.abort(); } });
-ipcMain.handle('exa:chat', async (e, { requestId, messages }) => {
+ipcMain.handle('exa:chat', async (e, { requestId, messages, maxTokens }) => {
   if (!fromWindow(e)) return { ok: false, code: 'denied', message: 'Not allowed.' };
   const key = getVault().getKey();
   if (!key) return { ok: false, code: 'not_configured', message: 'Exa Advisor is not set up. Ask an administrator.' };
@@ -188,7 +188,7 @@ ipcMain.handle('exa:chat', async (e, { requestId, messages }) => {
   inflight.set(requestId, ctrl);
   try {
     const r = await streamChat({
-      fetchImpl: exaFetch, baseUrl: exaBase(), apiKey: key, model: getVault().getModel(), messages, signal: ctrl.signal,
+      fetchImpl: exaFetch, baseUrl: exaBase(), apiKey: key, model: getVault().getModel(), messages, signal: ctrl.signal, maxTokens: Number.isInteger(maxTokens) ? Math.max(200, Math.min(4000, maxTokens)) : undefined,
       onDelta: (delta) => { if (!e.sender.isDestroyed()) e.sender.send('exa:chunk', { requestId, delta }); },
     });
     return { ok: true, usage: r.usage || null, finishReason: r.finishReason || null };

@@ -7,7 +7,7 @@ import { SCENARIOS } from '../engine/types';
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const BLUE = '#5b7c99', DEEP = '#3f5a73', INK = '#2b2f36';
 
-function barSvg(years: string[], series: { name: string; color: string; v: number[] }[], w = 520, h = 190): string {
+export function barSvg(years: string[], series: { name: string; color: string; v: number[] }[], w = 520, h = 190): string {
   const all = series.flatMap((s) => s.v);
   const max = Math.max(...all, 1), min = Math.min(...all, 0);
   const pad = { l: 40, r: 8, t: 10, b: 24 };
@@ -30,7 +30,7 @@ function barSvg(years: string[], series: { name: string; color: string; v: numbe
   s += '</svg><div class="lg">' + series.map((x) => `<span><i style="background:${x.color}"></i>${esc(x.name)}</span>`).join('') + '</div>';
   return s;
 }
-function lineSvg(years: string[], cash: number[], min: number[], w = 520, h = 190): string {
+export function lineSvg(years: string[], cash: number[], min: number[], w = 520, h = 190): string {
   const all = [...cash, ...min, 0];
   const mx = Math.max(...all), mn = Math.min(...all);
   const pad = { l: 40, r: 8, t: 10, b: 24 };

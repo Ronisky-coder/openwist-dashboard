@@ -12,6 +12,7 @@ const I = {
   plus: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>,
   gear: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z" /></svg>,
   copy: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 012-2h9" /></svg>,
+  wide: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" /></svg>,
   back: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>,
 };
 
@@ -21,6 +22,25 @@ const SUGGESTIONS = [
   'Biggest risks to the plan',
   'Should we hire earlier?',
 ];
+
+const FOLLOWUPS = ['Explain in more detail', 'Show as a table', 'What should we do?'];
+
+function Diagnose() {
+  const [steps, setSteps] = useState<{ name: string; ok: boolean; detail: string }[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true); setSteps(null);
+    const r = await bridge.exa.diagnose();
+    setBusy(false);
+    setSteps(r.ok ? r.steps : [{ name: 'Check', ok: false, detail: r.message }]);
+  };
+  return (
+    <div className="exa-diag">
+      <button className="link" disabled={busy} onClick={() => void run()}>{busy ? 'Checking…' : 'Diagnose connection'}</button>
+      {steps && <ul>{steps.map((s) => <li key={s.name} className={s.ok ? 'ok' : 'bad'}><b>{s.ok ? '✓' : '✕'} {s.name}</b><span>{s.detail}</span></li>)}</ul>}
+    </div>
+  );
+}
 
 function Bubble({ m, onRetry }: { m: Msg; onRetry: () => void }) {
   if (m.role === 'user') return <div className="exa-msg user"><div className="bubble">{m.content}</div></div>;
@@ -40,7 +60,10 @@ function Bubble({ m, onRetry }: { m: Msg; onRetry: () => void }) {
         {m.status === 'stopped' && <div className="exa-note">Stopped.</div>}
         {m.finish === 'length' && <div className="exa-note">Answer was cut short. Ask for the rest.</div>}
         {m.status === 'error' && (
-          <div className="exa-err">{m.error}<button className="link" onClick={onRetry}>Retry</button></div>
+          <>
+            <div className="exa-err">{m.error}<button className="link" onClick={onRetry}>Retry</button></div>
+            {m.errorCode === 'network' && <Diagnose />}
+          </>
         )}
       </div>
       {m.status !== 'streaming' && m.content && (
@@ -137,6 +160,7 @@ function Settings({ onDone }: { onDone: () => void }) {
           <button className="btn danger" disabled={busy || !status.configured} onClick={() => void run(() => bridge.exa.removeKey(), 'Key removed.')}>Remove key</button>
           <button className="btn ghost" onClick={async () => { await bridge.exa.lock(); await refresh(); }}>Lock</button>
         </div>
+        <Diagnose />
         <div className="exa-fine">Questions and the financial summary shown to Exa are sent to the Exa API. Owners, evidence references, notes and the audit trail are not.</div>
       </div>
     </div>
@@ -144,7 +168,7 @@ function Settings({ onDone }: { onDone: () => void }) {
 }
 
 export function Advisor() {
-  const { open, view, messages, busy, status, setOpen, setView, send, stop, retry, clear, refresh } = useAdvisor();
+  const { open, view, messages, busy, status, expanded, toggleExpanded, setOpen, setView, send, stop, retry, clear, refresh } = useAdvisor();
   const [text, setText] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -175,7 +199,7 @@ export function Advisor() {
         {open ? I.close : <img src={logo} alt="" />}
       </button>
       {open && (
-        <section className="exa-panel" role="dialog" aria-label="Exa Advisor">
+        <section className={'exa-panel' + (expanded ? ' wide' : '')} role="dialog" aria-label="Exa Advisor">
           <header className="exa-head">
             {view === 'settings'
               ? <button className="icon" onClick={() => { setView('chat'); void refresh(); }} title="Back">{I.back}</button>
@@ -184,6 +208,7 @@ export function Advisor() {
               {view === 'chat' && <span><i className={'dot ' + (ready ? 'pass' : 'warn')} />{ready ? status?.model : 'Not set up'}</span>}</div>
             <div className="spacer" />
             {view === 'chat' && messages.length > 0 && <button className="icon" onClick={clear} title="New chat">{I.plus}</button>}
+            {view === 'chat' && <button className="icon" onClick={toggleExpanded} title={expanded ? 'Narrow' : 'Widen'}>{I.wide}</button>}
             {view === 'chat' && <button className="icon" onClick={() => setView('settings')} title="Settings">{I.gear}</button>}
             <button className="icon" onClick={() => setOpen(false)} title="Close">{I.close}</button>
           </header>
@@ -203,7 +228,14 @@ export function Advisor() {
                     <b>Exa Advisor</b>
                     <div className="chips">{SUGGESTIONS.map((s) => <button key={s} className="chip" onClick={() => submit(s)}>{s}</button>)}</div>
                   </div>
-                ) : messages.map((m) => <Bubble key={m.id} m={m} onRetry={retry} />)}
+                ) : (
+                  <>
+                    {messages.map((m) => <Bubble key={m.id} m={m} onRetry={retry} />)}
+                    {!busy && messages.length > 0 && messages[messages.length - 1].role === 'assistant' && messages[messages.length - 1].status === 'done' && (
+                      <div className="followups">{FOLLOWUPS.map((f) => <button key={f} className="chip sm" onClick={() => submit(f)}>{f}</button>)}</div>
+                    )}
+                  </>
+                )}
               </div>
               <footer className="exa-foot">
                 <div className="exa-composer">

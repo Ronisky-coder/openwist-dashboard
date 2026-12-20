@@ -238,4 +238,5 @@ export interface Project {
   closeNotes: Record<string, string>;
   audit: AuditEntry[];
   versions: VersionSnapshot[];
+  reports: import('../reports/types').ReportDoc[];
 }

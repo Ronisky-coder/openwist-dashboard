@@ -22,7 +22,8 @@ export interface ExaBridge {
   save(a: { apiKey?: string; model?: string; newPasscode?: string }): Promise<ExaResult<{ status: ExaStatus }>>;
   removeKey(): Promise<ExaResult<{ status: ExaStatus }>>;
   test(): Promise<ExaResult<{ models: string[] }>>;
-  chat(requestId: string, messages: { role: 'system' | 'user' | 'assistant'; content: string }[]): Promise<ExaResult<{ usage: unknown; finishReason: string | null }>>;
+  diagnose(): Promise<ExaResult<{ steps: { name: string; ok: boolean; detail: string }[] }>>;
+  chat(requestId: string, messages: { role: 'system' | 'user' | 'assistant'; content: string }[], maxTokens?: number): Promise<ExaResult<{ usage: unknown; finishReason: string | null }>>;
   cancel(requestId: string): Promise<void>;
   onChunk(cb: (p: { requestId: string; delta: string }) => void): () => void;
 }
@@ -46,7 +47,7 @@ const pickFile = (accept: string): Promise<File | null> =>
 const webOnly = { ok: false as const, code: 'web', message: 'Exa Advisor is available in the desktop app.' };
 const fallbackExa: ExaBridge = {
   status: async () => ({ ok: true, status: { adminSet: false, configured: false, model: 'exa-sage', keyHint: '', unlocked: false, encryptionAvailable: false, lockedForSeconds: 0 } }),
-  setup: async () => webOnly, unlock: async () => webOnly, lock: async () => webOnly, save: async () => webOnly, removeKey: async () => webOnly, test: async () => webOnly,
+  setup: async () => webOnly, unlock: async () => webOnly, lock: async () => webOnly, save: async () => webOnly, removeKey: async () => webOnly, test: async () => webOnly, diagnose: async () => webOnly,
   chat: async () => webOnly, cancel: async () => {}, onChunk: () => () => {},
 };
 const fallback: OwmBridge = {
@@ -66,5 +67,6 @@ const fallback: OwmBridge = {
   setTitle: async (t) => { document.title = t; },
 };
 
-export const bridge: OwmBridge = { ...fallback, ...(window.owm ?? {}) } as OwmBridge;
-export const isDesktop = !!window.owm;
+const injected = typeof window !== 'undefined' ? window.owm : undefined;
+export const bridge: OwmBridge = { ...fallback, ...(injected ?? {}) } as OwmBridge;
+export const isDesktop = !!injected;

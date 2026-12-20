@@ -5,11 +5,12 @@ import { runModel } from '../engine/model';
 import { runChecks, overallHealth, integrityOk } from '../engine/checks';
 import { summarizeActuals, varianceReview } from '../engine/actuals';
 import { nowIso, uid } from '../engine/format';
+import type { ReportDoc } from '../reports/types';
 import type { ActualField, ActualMonth, AuditEntry, Inputs, Project, RegisterRow, Scenario, VersionSnapshot } from '../engine/types';
 
 export type PageId =
   | 'dashboard' | 'assumptions' | 'revenue' | 'operating' | 'pnl' | 'cashflow' | 'balance' | 'checks'
-  | 'actuals' | 'close' | 'variance' | 'register' | 'reports' | 'history' | 'notes';
+  | 'actuals' | 'close' | 'variance' | 'register' | 'studio' | 'reports' | 'history' | 'notes';
 
 export const CLOSE_STEPS = [
   { title: 'Close the month', detail: 'Reconcile bank, billing, accounts receivable, supplier balances, payroll and fixed assets.', evidence: 'Bank reconciliation, trial balance, invoices, payroll register.' },
@@ -62,6 +63,8 @@ interface AppState {
   saveVersion(label: string, approver: string, changeLog: string): void;
   restoreVersion(id: string): void;
   deleteVersion(id: string): void;
+  saveReport(doc: ReportDoc): void;
+  deleteReport(id: string): void;
 
   loadProject(p: Project, filePath: string | null): void;
   replaceFromExcel(inputs: Inputs, actuals: ActualMonth[], register: RegisterRow[], fileName: string): void;
@@ -80,7 +83,7 @@ export function normalizeProject(raw: unknown): Project {
   const register = Array.isArray(p.register) && p.register.length ? p.register : defaultRegister();
   return {
     ...base, ...p, schema: 1, inputs, actuals, register,
-    closeChecklist: p.closeChecklist ?? {}, closeNotes: p.closeNotes ?? {}, audit: p.audit ?? [], versions: p.versions ?? [],
+    closeChecklist: p.closeChecklist ?? {}, closeNotes: p.closeNotes ?? {}, audit: p.audit ?? [], versions: p.versions ?? [], reports: p.reports ?? [],
   };
 }
 
@@ -227,6 +230,18 @@ export const useApp = create<AppState>((set, get) => {
     deleteVersion: (id) => {
       const s = get();
       touch({ ...s.project, versions: s.project.versions.filter((v) => v.id !== id) });
+    },
+
+    saveReport: (doc) => {
+      const s = get();
+      const exists = s.project.reports.some((r) => r.id === doc.id);
+      const reports = exists ? s.project.reports.map((r) => (r.id === doc.id ? doc : r)) : [doc, ...s.project.reports].slice(0, 30);
+      touch({ ...s.project, reports });
+      if (!exists) audit('Reports', 'Generated report', '', doc.name);
+    },
+    deleteReport: (id) => {
+      const s = get();
+      touch({ ...s.project, reports: s.project.reports.filter((r) => r.id !== id) });
     },
 
     loadProject: (p, filePath) => set({ project: p, filePath, dirtySinceFileSave: false, page: 'dashboard' }),

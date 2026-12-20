@@ -108,5 +108,6 @@ export function newProject(): Project {
     closeNotes: {},
     audit: [],
     versions: [],
+    reports: [],
   };
 }

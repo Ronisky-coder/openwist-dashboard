@@ -21,7 +21,7 @@ export function Reports() {
   const [confirm, setConfirm] = useState(false);
   return (
     <>
-      <PageTitle title="Reports, import & export">Everything leaves the app in a format management already uses. Your work also saves automatically on this PC.</PageTitle>
+      <PageTitle title="Export & import">Excel model, board pack, imports and project files. Your work also saves automatically on this PC.</PageTitle>
       <div className="grid g2 mb">
         <Action primary icon="xlsx" title="Export the Excel financial model" text="Writes your current inputs, actuals and register into the original Openwist workbook. Every formula, chart and style is preserved; Excel recalculates when you open it." button="Export .xlsx" onClick={exportExcel} />
         <Action icon="pdf" title="Export the board pack (PDF)" text="Cover, headline KPIs, five-year summary, charts, scenarios, balance sheet, model checks, evidence status, limitations and a sign-off block." button="Export PDF" onClick={exportBoardPack} />

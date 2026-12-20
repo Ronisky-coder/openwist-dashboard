@@ -37,8 +37,11 @@ The app is **not code-signed**, so Windows may show "Windows protected your PC".
 | **Variance** | Actual vs forecast. A year unlocks only when all 12 months are closed ("INCOMPLETE YEAR — DO NOT COMPARE" otherwise). |
 | **Register** | Owner, evidence, confidence, review date, approval status for the 14 material assumptions. |
 | **Reports & export** | Excel model export (your original workbook with the app's inputs; formulas and both charts preserved), PDF board pack, Excel import, project file save/open. |
+| **Report studio** | Pick a report (monthly, board outlook, cash review), audience and length. Exa writes the narrative; the app computes every table and chart and flags figures it cannot find in the data. Edit, redo, export PDF. |
 | **Exa Advisor** (round button, bottom right) | Chat that answers from this app's data (profit, cash, variance, risks) and gives clearly labelled advice. The administrator adds the Exa API key once; see `docs/EXA_ADVISOR.md`. |
 | **Versions & audit** | Dated snapshots with approver and change log; who changed what, from what to what. CSV export. |
+
+Shortcuts: `Ctrl+K` search pages and actions · `Ctrl+S` save · `Ctrl+\` collapse the sidebar.
 
 Grid keys: arrows move · `Enter`/`F2`/typing edits · `Tab` moves right · `Delete` clears · `Esc` cancels · `Ctrl+C` copies a cell · `Ctrl+V` pastes a block.
 
