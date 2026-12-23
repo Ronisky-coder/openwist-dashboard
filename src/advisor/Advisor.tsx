@@ -4,6 +4,7 @@ import { useAdvisor, type Msg } from './store';
 import { splitAdvice } from './context';
 import { Markdown } from './markdown';
 import logo from '../assets/logo-mark.png';
+import { useSync } from '../sync/store';
 
 const I = {
   send: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>,
@@ -13,6 +14,8 @@ const I = {
   gear: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z" /></svg>,
   copy: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 012-2h9" /></svg>,
   wide: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" /></svg>,
+  clock: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>,
+  trash: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>,
   back: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>,
 };
 
@@ -114,7 +117,7 @@ function Settings({ onDone }: { onDone: () => void }) {
           {Msg}
           <button className="btn primary" disabled={busy || !key || pass.length < 8 || pass !== pass2}
             onClick={async () => { if (await run(() => bridge.exa.setup({ passcode: pass, apiKey: key.trim(), model }), 'Exa Advisor is ready.')) { setKey(''); setPass(''); setPass2(''); onDone(); } }}>Save and enable</button>
-          <div className="exa-fine">The key is encrypted on this PC and cannot be viewed again. The passcode is required for any later change.</div>
+          <div className="exa-fine">The key is encrypted and hidden after saving.</div>
           {!status.encryptionAvailable && <div className="exa-form-msg bad">Secure storage is not available on this PC. The key cannot be saved.</div>}
         </div>
       </div>
@@ -161,8 +164,30 @@ function Settings({ onDone }: { onDone: () => void }) {
           <button className="btn ghost" onClick={async () => { await bridge.exa.lock(); await refresh(); }}>Lock</button>
         </div>
         <Diagnose />
-        <div className="exa-fine">Questions and the financial summary shown to Exa are sent to the Exa API. Owners, evidence references, notes and the audit trail are not.</div>
+        <div className="exa-fine">Questions and a financial summary are sent to Exa.</div>
       </div>
+    </div>
+  );
+}
+
+function History() {
+  const { history, historyScope, historyKind, saveFailed, refreshHistory, openChat, deleteChat, chatId } = useAdvisor();
+  const role = useSync((s) => s.org?.role);
+  const admin = historyKind === 'workspace' && (role === 'owner' || role === 'admin');
+  useEffect(() => { void refreshHistory(); }, [refreshHistory]);
+  const when = (iso: string) => { const d = new Date(iso); return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short' }); };
+  return (
+    <div className="exa-body">
+      {admin && <div className="seg" style={{ alignSelf: 'flex-start' }}>{(['mine', 'all'] as const).map((k) => <button key={k} className={historyScope === k ? 'on' : ''} onClick={() => void refreshHistory(k)}>{k === 'mine' ? 'Mine' : 'Everyone'}</button>)}</div>}
+      {history.length === 0 ? <div className="exa-empty"><span className="muted">No saved chats</span></div> : (
+        <div className="hist">{history.map((c) => (
+          <div key={c.id} className={'hist-row' + (c.id === chatId ? ' on' : '')}>
+            <button onClick={() => void openChat(c.id)}><b>{c.title}</b><span>{when(c.updatedAt)}{c.mine === false ? ' · other member' : ''}</span></button>
+            {(c.mine !== false || admin) && <button className="icon" title="Delete" onClick={() => void deleteChat(c.id)}>{I.trash}</button>}
+          </div>
+        ))}</div>
+      )}
+      <div className="exa-fine center" style={{ marginTop: 'auto' }}>{saveFailed ? 'Chats are not being saved' : historyKind === 'workspace' ? 'Saved in the workspace' : 'Saved on this PC, encrypted'}</div>
     </div>
   );
 }
@@ -201,19 +226,20 @@ export function Advisor() {
       {open && (
         <section className={'exa-panel' + (expanded ? ' wide' : '')} role="dialog" aria-label="Exa Advisor">
           <header className="exa-head">
-            {view === 'settings'
+            {view !== 'chat'
               ? <button className="icon" onClick={() => { setView('chat'); void refresh(); }} title="Back">{I.back}</button>
               : <img src={logo} alt="" className="exa-logo" />}
-            <div className="exa-title"><b>{view === 'settings' ? 'Settings' : 'Exa Advisor'}</b>
+            <div className="exa-title"><b>{view === 'settings' ? 'Settings' : view === 'history' ? 'History' : 'Exa Advisor'}</b>
               {view === 'chat' && <span><i className={'dot ' + (ready ? 'pass' : 'warn')} />{ready ? status?.model : 'Not set up'}</span>}</div>
             <div className="spacer" />
             {view === 'chat' && messages.length > 0 && <button className="icon" onClick={clear} title="New chat">{I.plus}</button>}
+            {view === 'chat' && <button className="icon" onClick={() => setView('history')} title="History">{I.clock}</button>}
             {view === 'chat' && <button className="icon" onClick={toggleExpanded} title={expanded ? 'Narrow' : 'Widen'}>{I.wide}</button>}
             {view === 'chat' && <button className="icon" onClick={() => setView('settings')} title="Settings">{I.gear}</button>}
             <button className="icon" onClick={() => setOpen(false)} title="Close">{I.close}</button>
           </header>
 
-          {view === 'settings' ? <Settings onDone={() => setView('chat')} /> : (
+          {view === 'settings' ? <Settings onDone={() => setView('chat')} /> : view === 'history' ? <History /> : (
             <>
               <div className="exa-body" ref={listRef} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
                 {!ready ? (

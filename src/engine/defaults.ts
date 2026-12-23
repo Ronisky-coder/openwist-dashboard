@@ -1,4 +1,6 @@
 import type { ActualMonth, Inputs, Project, RegisterRow } from './types';
+import { emptyCapTable } from './captable';
+import { defaultValuation } from './valuation';
 
 /** Base-case inputs from Openwist_CEO_Reusable_Financial_Model.xlsx (demonstration assumptions). */
 export function defaultInputs(): Inputs {
@@ -109,5 +111,7 @@ export function newProject(): Project {
     audit: [],
     versions: [],
     reports: [],
+    captable: emptyCapTable(),
+    valuation: defaultValuation(),
   };
 }

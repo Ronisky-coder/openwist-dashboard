@@ -9,9 +9,7 @@ export function Checks() {
   const goto: Record<string, 'register' | 'actuals' | 'assumptions' | 'cashflow'> = { Evidence: 'register', Actuals: 'actuals', Cash: 'cashflow', Integrity: 'assumptions' };
   return (
     <>
-      <PageTitle title="Model checks" right={<Badge sev={health.severity}>{health.fails} fail · {health.warns} to review</Badge>}>
-        Arithmetic tie-outs, cash warnings and evidence controls. Resolve every red flag before the numbers are circulated. A zero balance check proves internal consistency only, not that the assumptions are true.
-      </PageTitle>
+      <PageTitle title="Model checks" right={<Badge sev={health.severity}>{health.fails} fail · {health.warns} to review</Badge>} />
       {groups.map((g) => (
         <Card key={g} title={g === 'Integrity' ? 'Integrity (arithmetic)' : g === 'Cash' ? 'Cash and funding' : g === 'Evidence' ? 'Evidence and governance' : 'Monthly actuals'} className="mb">
           <table className="plain">

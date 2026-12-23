@@ -39,7 +39,7 @@ export function Revenue() {
   const share = (v: number) => `${((v / (m.revenue.total[4] || 1)) * 100).toFixed(0)}%`;
   return (
     <>
-      <PageTitle title="Revenue build">Customers, subscribers, contracts and projects at assumed prices. Read-only: change drivers in Assumptions.</PageTitle>
+      <PageTitle title="Revenue build" />
       <div className="grid g21 mb">
         <Card title="Revenue by stream" hint="KES millions">
           <ResponsiveContainer width="100%" height={230}>
@@ -50,7 +50,7 @@ export function Revenue() {
             </ComposedChart>
           </ResponsiveContainer>
         </Card>
-        <Card title={`Mix in ${m.years[4]}`} hint="Concentration check">
+        <Card title={`Mix in ${m.years[4]}`} >
           <table className="plain"><tbody>
             {[['Exa subscriptions', m.revenue.exa[4]], ['API / hosted inference', m.revenue.api[4]], ['Institutional / deployment', m.revenue.institutional[4]], ['Implementation / services', m.revenue.services[4]], ['Datasets, tooling, other', m.revenue.other[4]]].map(([k, v], i) => (
               <tr key={String(k)}><td><span style={{ color: MIX_COLORS[i] }}>●</span> {k}</td><td className="r">{share(Number(v))}</td></tr>
@@ -81,7 +81,7 @@ export function PnL() {
   const data = m.years.map((y, i) => ({ year: y, Revenue: p.revenue[i], EBITDA: p.ebitda[i], 'Net income': p.netIncome[i] }));
   return (
     <>
-      <PageTitle title="Profit & loss">Accrual-based: revenue when earned, costs when incurred, not necessarily when cash moves.</PageTitle>
+      <PageTitle title="Profit & loss" />
       <Card title="Revenue, EBITDA and net income" className="mb">
         <ResponsiveContainer width="100%" height={220}>
           <ComposedChart data={data} margin={{ top: 6, right: 8, left: -10 }}>
@@ -118,7 +118,7 @@ export function CashFlow() {
   const data = m.years.map((y, i) => ({ year: y, 'Ending cash': c.ending[i], 'Minimum cash': c.minimum[i], 'Operating cash flow': c.operating[i] }));
   return (
     <>
-      <PageTitle title="Cash flow">How much money actually entered or left the bank. A company can show a profit and still run short of cash.</PageTitle>
+      <PageTitle title="Cash flow" />
       {m.kpis.peakShortfall > 0 && <Callout tone="bad">Ending cash falls below the KES {project.inputs.global.minCash}m minimum. Peak shortfall: KES {fmtM(m.kpis.peakShortfall, 1)}m. Review funding timing, hiring pace or the revenue assumptions.</Callout>}
       <Card title="Ending cash and operating cash flow" className="mb">
         <ResponsiveContainer width="100%" height={220}>
@@ -150,7 +150,7 @@ export function BalanceSheet() {
   ];
   return (
     <>
-      <PageTitle title="Balance sheet">A snapshot at each year-end: what the company owns, owes and retains. Assets = Liabilities + Equity.</PageTitle>
+      <PageTitle title="Balance sheet" />
       <Grid cols={cols(m.years)} rows={rows} labelHeader="Balance sheet" labelWidth={400} />
     </>
   );

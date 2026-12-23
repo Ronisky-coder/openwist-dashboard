@@ -64,12 +64,7 @@ export function Actuals() {
   return (
     <div className="content flush" style={{ height: '100%' }}>
       <div style={{ padding: '22px 26px 0' }}>
-        <PageTitle title="Monthly actuals">
-          Enter closed-month results from accounting, billing and payroll records. Amounts in KES millions unless stated. Leave future months blank; enter zero when the true result is zero.
-        </PageTitle>
-        <Callout>
-          <b>{closed}</b> of 60 months closed. Tick <b>Month closed?</b> only once the month is fully reconciled. Annual comparisons with the forecast switch on only when all 12 months of a year are closed, because a partial year can never be compared fairly with a full-year forecast. You can paste a block straight from Excel.
-        </Callout>
+        <PageTitle title="Actuals" right={<span className="muted">{closed} of 60 months closed</span>} />
       </div>
       <div style={{ flex: 1, minHeight: 0, padding: '0 26px 26px', display: 'flex' }}>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>

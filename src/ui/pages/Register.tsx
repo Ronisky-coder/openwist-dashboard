@@ -45,8 +45,8 @@ export function Register() {
   const draft = reg.filter((r) => r.status === 'Draft').length;
   return (
     <>
-      <PageTitle title="Assumption & evidence register">A number is only useful with a reason. Give every material assumption an owner, an evidence source, a confidence rating, a review date and an approval status. Keep unsupported ones as Draft or Low confidence.</PageTitle>
-      {draft > 0 && <Callout tone="warn">{draft} of {reg.length} assumptions are still Draft. Hover the <b>?</b> beside each row to see what good evidence looks like.</Callout>}
+      <PageTitle title="Register" />
+      {draft > 0 && <Callout tone="warn">{draft} of {reg.length} assumptions are draft.</Callout>}
       <Grid
         cols={[{ header: 'Owner', sub: 'named person', width: 160 }, { header: 'Current evidence reference', sub: 'document, report, contract', width: 220 }, { header: 'Confidence', width: 105 }, { header: 'Last reviewed', sub: 'YYYY-MM-DD', width: 112 }, { header: 'Approval status', width: 125 }, { header: 'Evidence required', width: 380 }]}
         rows={rows} labelHeader="Assumption / driver" labelWidth={300} onCommit={onCommit} onToast={say}

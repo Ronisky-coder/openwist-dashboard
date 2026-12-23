@@ -12,6 +12,20 @@ contextBridge.exposeInMainWorld('owm', {
   exportPdf: (opts) => ipcRenderer.invoke('pdf:export', opts),
   reveal: (p) => ipcRenderer.invoke('shell:reveal', p),
   setTitle: (t) => ipcRenderer.invoke('window:setTitle', t),
+  sync: {
+    getConfig: () => ipcRenderer.invoke('sync:getConfig'),
+    saveConfig: (a) => ipcRenderer.invoke('sync:saveConfig', a),
+    clearConfig: () => ipcRenderer.invoke('sync:clearConfig'),
+  },
+  secure: {
+    get: (name) => ipcRenderer.invoke('secure:get', { name }),
+    set: (name, value) => ipcRenderer.invoke('secure:set', { name, value }),
+    remove: (name) => ipcRenderer.invoke('secure:remove', { name }),
+  },
+  chats: {
+    load: () => ipcRenderer.invoke('chats:load'),
+    save: (text) => ipcRenderer.invoke('chats:save', { text }),
+  },
   exa: {
     status: () => ipcRenderer.invoke('exa:status'),
     setup: (a) => ipcRenderer.invoke('exa:setup', a),

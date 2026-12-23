@@ -35,9 +35,7 @@ export function History() {
   const audit = project.audit.filter((a) => area === 'All' || a.area === area).slice(-300).reverse();
   return (
     <>
-      <PageTitle title="Versions & audit trail" right={<button className="btn primary" onClick={() => setSaving(true)}>Save version…</button>}>
-        Archive dated versions with an approver and change log, and see who changed which assumption and when.
-      </PageTitle>
+      <PageTitle title="Versions & audit trail" right={<button className="btn primary" onClick={() => setSaving(true)}>Save version…</button>} />
       <div className="grid g2" style={{ alignItems: 'start' }}>
         <Card title="Saved versions" hint="Newest first. Restoring replaces current inputs, actuals and register (the audit trail is kept).">
           {project.versions.length === 0 && <div className="muted">No versions yet. Save one after each approved forecast or month-end close.</div>}

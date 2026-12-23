@@ -1,4 +1,5 @@
 import type { ActualMonth, Inputs, ModelResult, RegisterRow } from './types';
+import { computeCapTable, fundingByYear, STATUS_SETS, type CapTable } from './captable';
 
 export type Severity = 'pass' | 'warn' | 'fail';
 export interface CheckItem {
@@ -13,7 +14,7 @@ export interface CheckItem {
 const TOL = 1e-6;
 
 /** All control checks: the five workbook checks plus the app's evidence and actuals controls. */
-export function runChecks(inp: Inputs, m: ModelResult, register: RegisterRow[], actuals: ActualMonth[]): CheckItem[] {
+export function runChecks(inp: Inputs, m: ModelResult, register: RegisterRow[], actuals: ActualMonth[], captable?: CapTable): CheckItem[] {
   const py = (arr: number[], sevFn: (v: number) => Severity) => arr.map((v, i) => ({ year: m.years[i], value: v, severity: sevFn(v) }));
   const zeroSev = (v: number): Severity => (Math.abs(v) <= TOL ? 'pass' : 'fail');
   const flagSev = (v: number): Severity => (v === 0 ? 'pass' : 'fail');
@@ -41,14 +42,22 @@ export function runChecks(inp: Inputs, m: ModelResult, register: RegisterRow[], 
   add({ id: 'owners', group: 'Evidence', label: 'Assumptions without a named owner', severity: noOwner.length ? 'warn' : 'pass', detail: noOwner.length ? `${noOwner.length} register row(s) have no owner assigned.` : 'Every register row has an owner.' });
   const fundingRow = register.find((r) => r.id === 'funding');
   const fundingPlanned = inp.equityFunding.reduce((a, b) => a + b, 0);
-  const fundingUnproven = fundingPlanned > 0 && (!fundingRow || fundingRow.status !== 'Approved');
+  const rounds = captable?.rounds.filter((r) => r.kind === 'priced') ?? [];
+  const backed = captable ? fundingByYear(captable, STATUS_SETS.committed, inp.startYear) : [0, 0, 0, 0, 0];
+  const fundGaps = inp.equityFunding.map((v, i) => ({ year: m.years[i], modelled: v, backed: backed[i] })).filter((x) => x.modelled > 0 && x.backed + 1e-9 < x.modelled);
+  const registerOk = !!fundingRow && fundingRow.status === 'Approved';
+  const fundingUnproven = fundingPlanned > 0 && !registerOk && (rounds.length === 0 || fundGaps.length > 0);
   add({
     id: 'fundingEvidence', group: 'Evidence', label: 'Planned funding without documented evidence',
     severity: fundingUnproven ? 'warn' : 'pass',
     detail: fundingUnproven
-      ? `KES ${fundingPlanned.toLocaleString('en-KE')}m of equity funding drives the cash forecast but its register entry is not Approved. Funding is not cash until received.`
-      : 'Funding assumptions are approved or none is planned.',
+      ? rounds.length === 0
+        ? `KES ${fundingPlanned.toLocaleString('en-KE')}m of equity funding drives the cash forecast, but no round is recorded in the Cap table and the register entry is not Approved. Funding is not cash until received.`
+        : `Modelled funding is not backed by signed or received rounds in: ${fundGaps.map((g) => `${g.year} (modelled ${g.modelled.toFixed(1)}, recorded ${g.backed.toFixed(1)})`).join('; ')}.`
+      : 'Funding assumptions are evidenced by the register or by signed or received rounds in the Cap table, or none is planned.',
   });
+  const capErrors = captable ? computeCapTable(captable, STATUS_SETS.all).errors : [];
+  if (captable && (captable.rounds.length || captable.holders.length)) add({ id: 'captable', group: 'Evidence', label: 'Cap table consistency', severity: capErrors.length ? 'warn' : 'pass', detail: capErrors.length ? capErrors.join(' ') : 'Rounds price and allocate without errors.' });
   // Would the plan survive without the funding? (a dependence warning, using the model's own cash walk)
   const noFundingEnding = m.cash.ending.map((_, i) => m.cash.ending[i] - inp.equityFunding.slice(0, i + 1).reduce((a, b) => a + b, 0));
   const lowestWithout = Math.min(...noFundingEnding);

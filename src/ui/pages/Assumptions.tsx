@@ -90,26 +90,14 @@ export function Assumptions() {
   const draftHigh = project.register.filter((r) => r.impact === 'High' && r.status !== 'Approved').length;
   return (
     <>
-      <PageTitle title="Assumptions & controls">
-        The single place to change the plan. Blue cells are editable: click and type, press Enter, or paste a block copied from Excel. Everything else recalculates.
-      </PageTitle>
-      <div className="legend">
-        <span><i style={{ background: 'var(--blue-wash)', border: '1px solid var(--blue-lo)' }} />Editable input</span>
-        <span><i style={{ background: 'var(--warn)' }} />Amber bar: high-impact assumption, needs evidence</span>
-        <span>Units are shown beside each label. <b>KES</b> = shillings, <b>KESm</b> = millions.</span>
-      </div>
-      {draftHigh > 0 && (
-        <Callout tone="warn">
-          {draftHigh} high-impact assumptions are not yet approved in the Register. Treat the outputs as a planning illustration until each has an owner and evidence.{' '}
-          <a style={{ cursor: 'pointer' }} onClick={() => setPage('register')}>Open Register →</a>
-        </Callout>
-      )}
+      <PageTitle title="Assumptions" />
+      <div className="legend"><span><i style={{ background: 'var(--blue-wash)', border: '1px solid var(--blue-lo)' }} />Input</span><span><i style={{ background: 'var(--warn)' }} />High impact</span></div>
+      {draftHigh > 0 && <Callout tone="warn">{draftHigh} high-impact assumptions are not approved. <a style={{ cursor: 'pointer' }} onClick={() => setPage('register')}>Register →</a></Callout>}
       <div className="grid g2 mb" style={{ alignItems: 'start' }}>
-        <Card title="Scenario definitions" hint="Multipliers applied to every revenue line and to non-payroll operating budgets. Pick the active scenario with the switch at the top of the window.">
+        <Card title="Scenarios">
           <Grid cols={[{ header: 'Revenue ×' }, { header: 'Operating cost ×' }]} rows={scenRows} labelHeader="Scenario" onCommit={onScen} onToast={say} labelWidth={240} />
-          <p className="muted mt" style={{ fontSize: 12 }}>The scenario is deliberately simple: it does not model price cuts, churn, bad debts, contract delays, compute-price shocks, hiring delays or a late funding round.</p>
         </Card>
-        <Card title="Global controls" hint="Working capital, tax, depreciation and cash thresholds.">
+        <Card title="Controls">
           <Grid cols={[{ header: 'Value' }]} rows={gRows} labelHeader="Control" onCommit={onGlobal} onToast={say} labelWidth={300} />
         </Card>
       </div>

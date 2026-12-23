@@ -62,7 +62,7 @@ export async function exportBoardPack() {
   const inp = s.project.inputs;
   const model = runModel(inp);
   const html = buildBoardPack({
-    project: s.project, model, checks: runChecks(inp, model, s.project.register, s.project.actuals),
+    project: s.project, model, checks: runChecks(inp, model, s.project.register, s.project.actuals, s.project.captable),
     scenarioModels: Object.fromEntries(SCENARIOS.map((x) => [x, runModel(inp, x)])),
     actualsSummary: summarizeActuals(s.project.actuals, inp.startYear), preparedBy: s.user, version: s.version,
   });

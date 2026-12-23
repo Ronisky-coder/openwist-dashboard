@@ -21,17 +21,17 @@ export function Reports() {
   const [confirm, setConfirm] = useState(false);
   return (
     <>
-      <PageTitle title="Export & import">Excel model, board pack, imports and project files. Your work also saves automatically on this PC.</PageTitle>
+      <PageTitle title="Export & import" />
       <div className="grid g2 mb">
-        <Action primary icon="xlsx" title="Export the Excel financial model" text="Writes your current inputs, actuals and register into the original Openwist workbook. Every formula, chart and style is preserved; Excel recalculates when you open it." button="Export .xlsx" onClick={exportExcel} />
-        <Action icon="pdf" title="Export the board pack (PDF)" text="Cover, headline KPIs, five-year summary, charts, scenarios, balance sheet, model checks, evidence status, limitations and a sign-off block." button="Export PDF" onClick={exportBoardPack} />
-        <Action icon="open" title="Import from the Excel model" text="Load assumptions, hiring plan, monthly actuals and register from an Openwist workbook. Replaces the current values (the change is recorded in the audit trail)." button="Import .xlsx…" onClick={importExcel} />
-        <Action icon="history" title="Audit trail (CSV)" text="Who changed which assumption, when, from what value to what value." button="Export CSV" onClick={exportAuditCsv} />
+        <Action primary icon="xlsx" title="Export the Excel financial model" text="Your data in the original workbook, formulas intact." button="Export .xlsx" onClick={exportExcel} />
+        <Action icon="pdf" title="Export the board pack (PDF)" text="Summary, charts, statements and sign-off." button="Export PDF" onClick={exportBoardPack} />
+        <Action icon="open" title="Import from the Excel model" text="Replaces current values." button="Import .xlsx…" onClick={importExcel} />
+        <Action icon="history" title="Audit trail (CSV)" text="Who changed what, and when." button="Export CSV" onClick={exportAuditCsv} />
       </div>
       <div className="grid g2">
-        <Card title="Project file" hint={filePath ? `Linked file: ${filePath}` : 'Not yet saved to a file. Autosave keeps a working copy on this PC.'}>
+        <Card title="Project file" hint={filePath ?? 'Autosaved on this PC'}>
           <div className="row wrap"><button className="btn primary" onClick={() => saveProject(false)}>Save</button><button className="btn" onClick={() => saveProject(true)}>Save as…</button><button className="btn" onClick={openProject}>Open…</button></div>
-          <p className="muted mt" style={{ fontSize: 12 }}>A project file (.owm) holds inputs, actuals, register, checklist, versions and the audit trail in one place. Copy it to back up or move to another PC.</p>
+          <p className="muted mt" style={{ fontSize: 12 }}></p>
         </Card>
         <Card title="Project details">
           <div style={{ display: 'grid', gap: 10 }}>

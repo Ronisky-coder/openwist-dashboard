@@ -21,7 +21,7 @@ export function Close() {
 
   return (
     <>
-      <PageTitle title="Month-end close">The handbook's seven-step routine. A monthly review is what makes the model a management tool rather than a document prepared only for investors.</PageTitle>
+      <PageTitle title="Month-end close" />
       <div className="row mb wrap">
         <div className="field" style={{ width: 200 }}>
           <label>Month</label>

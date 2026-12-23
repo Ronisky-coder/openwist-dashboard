@@ -88,7 +88,7 @@ export function Studio() {
   return (
     <div className="studio">
       <aside className="studio-side">
-        <div className="studio-head"><h2>Report studio</h2><p>Exa writes the narrative. The app computes every figure and table.</p></div>
+        <div className="studio-head"><h2>Report studio</h2></div>
         {!ready && <Callout tone="warn">Exa Advisor is not connected. <button className="link" onClick={openSettings}>{status?.adminSet ? 'Admin sign in' : 'Set up'}</button></Callout>}
 
         <div className="st-label">Report</div>
@@ -179,7 +179,7 @@ export function Studio() {
           <div className="studio-empty">
             <span className="studio-glyph">{Icons.studio}</span>
             <b>Report studio</b>
-            <p>Pick a report, an audience and a length, then generate. You can edit or redo any section and export a branded PDF.</p>
+            
           </div>
         )}
       </section>

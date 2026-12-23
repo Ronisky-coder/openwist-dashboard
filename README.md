@@ -37,6 +37,10 @@ The app is **not code-signed**, so Windows may show "Windows protected your PC".
 | **Variance** | Actual vs forecast. A year unlocks only when all 12 months are closed ("INCOMPLETE YEAR — DO NOT COMPARE" otherwise). |
 | **Register** | Owner, evidence, confidence, review date, approval status for the 14 material assumptions. |
 | **Reports & export** | Excel model export (your original workbook with the app's inputs; formulas and both charts preserved), PDF board pack, Excel import, project file save/open. |
+| **Growth & KPIs** | Month-on-month and compound growth, margins, revenue mix, customers and growth tracked against the plan. |
+| **Cap table** | Shareholders, funding rounds by status, price per share, ownership, dilution, a round calculator, and a check that the forecast's funding is backed by recorded rounds. See `docs/GROWTH_AND_CAP_TABLE.md`. |
+| **Valuation** | Indicative pre-money range from three methods, evidence quality, sensitivity, comparison with recorded rounds, and snapshots over time. |
+| **Workspace** | Share data between PCs with sign-in, roles, live updates and shared Exa chat history. Setup in `docs/WORKSPACE.md`. |
 | **Report studio** | Pick a report (monthly, board outlook, cash review), audience and length. Exa writes the narrative; the app computes every table and chart and flags figures it cannot find in the data. Edit, redo, export PDF. |
 | **Exa Advisor** (round button, bottom right) | Chat that answers from this app's data (profit, cash, variance, risks) and gives clearly labelled advice. The administrator adds the Exa API key once; see `docs/EXA_ADVISOR.md`. |
 | **Versions & audit** | Dated snapshots with approver and change log; who changed what, from what to what. CSV export. |

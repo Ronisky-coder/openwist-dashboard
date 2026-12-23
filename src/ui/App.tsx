@@ -19,7 +19,12 @@ import { Reports } from './pages/Reports';
 import { History } from './pages/History';
 import { Notes } from './pages/Notes';
 import { Studio } from './pages/Studio';
+import { Growth } from './pages/Growth';
+import { CapTablePage } from './pages/CapTable';
+import { ValuationPage } from './pages/Valuation';
 import { Advisor } from '../advisor/Advisor';
+import { WorkspacePage } from './pages/Workspace';
+import { useSync } from '../sync/store';
 
 interface NavItem { id: PageId; label: string; icon: string }
 const NAV: { group: string; items: NavItem[] }[] = [
@@ -28,9 +33,12 @@ const NAV: { group: string; items: NavItem[] }[] = [
     { id: 'assumptions', label: 'Assumptions', icon: 'assumptions' }, { id: 'revenue', label: 'Revenue build', icon: 'revenue' }, { id: 'operating', label: 'Operating plan', icon: 'operating' } ] },
   { group: 'Statements', items: [
     { id: 'pnl', label: 'Profit & loss', icon: 'pnl' }, { id: 'cashflow', label: 'Cash flow', icon: 'cashflow' }, { id: 'balance', label: 'Balance sheet', icon: 'balance' } ] },
+  { group: 'Performance', items: [
+    { id: 'growth', label: 'Growth & KPIs', icon: 'revenue' }, { id: 'captable', label: 'Cap table', icon: 'balance' }, { id: 'valuation', label: 'Valuation', icon: 'pnl' } ] },
   { group: 'Control', items: [
     { id: 'checks', label: 'Checks', icon: 'checks' }, { id: 'actuals', label: 'Actuals', icon: 'actuals' }, { id: 'close', label: 'Month-end close', icon: 'close' },
     { id: 'variance', label: 'Variance', icon: 'variance' }, { id: 'register', label: 'Register', icon: 'register' } ] },
+  { group: 'Admin', items: [{ id: 'workspace', label: 'Workspace', icon: 'workspace' }] },
   { group: 'Reporting', items: [
     { id: 'studio', label: 'Report studio', icon: 'studio' }, { id: 'reports', label: 'Export & import', icon: 'reports' },
     { id: 'history', label: 'Versions & audit', icon: 'history' }, { id: 'notes', label: 'Model notes', icon: 'notes' } ] },
@@ -58,6 +66,8 @@ export function App() {
   const [collapsed, setCollapsed] = useSidebarCollapsed();
   const [palette, setPalette] = useState(false);
   const adv = useAdvisor();
+  const sync = useSync();
+  const canEdit = useApp((s) => s.canEdit);
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -93,7 +103,7 @@ export function App() {
 
   const view = {
     dashboard: <Dashboard />, assumptions: <Assumptions />, revenue: <Revenue />, operating: <Operating />, pnl: <PnL />, cashflow: <CashFlow />, balance: <BalanceSheet />,
-    checks: <Checks />, actuals: <Actuals />, close: <Close />, variance: <Variance />, register: <Register />, studio: <Studio />, reports: <Reports />, history: <History />, notes: <Notes />,
+    growth: <Growth />, captable: <CapTablePage />, valuation: <ValuationPage />, checks: <Checks />, actuals: <Actuals />, close: <Close />, variance: <Variance />, register: <Register />, studio: <Studio />, workspace: <WorkspacePage />, reports: <Reports />, history: <History />, notes: <Notes />,
   }[page];
   const here = titleOf(page);
   const healthLabel = health.severity === 'pass' ? 'Model healthy' : health.severity === 'warn' ? `${health.warns} to review` : `${health.fails} failing`;
@@ -137,6 +147,12 @@ export function App() {
           <div className="crumbs"><span>{here.group}</span><i>/</i><h1>{here.label}</h1><div className="sub">{planName}{dirty ? ' · unsaved to file' : ''}</div></div>
           <div className="spacer" />
           <div className="seg" title="Scenario">{SCENARIOS.map((s) => <button key={s} className={scenario === s ? 'on' : ''} onClick={() => setScenario(s)}>{s}</button>)}</div>
+          {sync.phase !== 'off' && (
+            <div className="health" onClick={() => setPage('workspace')} title="Workspace">
+              <span className={'dot ' + (sync.phase !== 'connected' ? 'warn' : sync.state === 'online' ? 'pass' : sync.state === 'error' ? 'fail' : 'warn')} />
+              <span>{sync.phase !== 'connected' ? 'Sign in' : !canEdit ? 'View only' : sync.state === 'offline' ? `Offline${sync.pending ? ` · ${sync.pending}` : ''}` : sync.state === 'syncing' || sync.pending ? 'Syncing' : 'Synced'}</span>
+            </div>
+          )}
           <div className="health" onClick={() => setPage('checks')} title="Open model checks">
             <span className={'dot ' + health.severity} /><span>{healthLabel}</span>
           </div>

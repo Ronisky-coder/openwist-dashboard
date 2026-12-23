@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { useMemo } from 'react';
 import { newProject, emptyActuals, defaultRegister } from '../engine/defaults';
+import { emptyCapTable, type CapTable } from '../engine/captable';
+import { defaultValuation, type ValuationState } from '../engine/valuation';
 import { runModel } from '../engine/model';
 import { runChecks, overallHealth, integrityOk } from '../engine/checks';
 import { summarizeActuals, varianceReview } from '../engine/actuals';
@@ -10,7 +12,7 @@ import type { ActualField, ActualMonth, AuditEntry, Inputs, Project, RegisterRow
 
 export type PageId =
   | 'dashboard' | 'assumptions' | 'revenue' | 'operating' | 'pnl' | 'cashflow' | 'balance' | 'checks'
-  | 'actuals' | 'close' | 'variance' | 'register' | 'studio' | 'reports' | 'history' | 'notes';
+  | 'growth' | 'captable' | 'valuation' | 'workspace' | 'actuals' | 'close' | 'variance' | 'register' | 'studio' | 'reports' | 'history' | 'notes';
 
 export const CLOSE_STEPS = [
   { title: 'Close the month', detail: 'Reconcile bank, billing, accounts receivable, supplier balances, payroll and fixed assets.', evidence: 'Bank reconciliation, trial balance, invoices, payroll register.' },
@@ -40,6 +42,9 @@ interface AppState {
   version: string;
   page: PageId;
   toast: { id: number; text: string; tone: 'ok' | 'warn' | 'bad' } | null;
+  canEdit: boolean;
+  setCanEdit(v: boolean): void;
+  setProjectFromSync(p: Project): void;
   batchDepth: number;
   batchCount: number;
   batchArea: string;
@@ -63,6 +68,8 @@ interface AppState {
   saveVersion(label: string, approver: string, changeLog: string): void;
   restoreVersion(id: string): void;
   deleteVersion(id: string): void;
+  setCapTable(ct: CapTable, label: string): void;
+  setValuation(v: ValuationState, label: string): void;
   saveReport(doc: ReportDoc): void;
   deleteReport(id: string): void;
 
@@ -83,13 +90,14 @@ export function normalizeProject(raw: unknown): Project {
   const register = Array.isArray(p.register) && p.register.length ? p.register : defaultRegister();
   return {
     ...base, ...p, schema: 1, inputs, actuals, register,
-    closeChecklist: p.closeChecklist ?? {}, closeNotes: p.closeNotes ?? {}, audit: p.audit ?? [], versions: p.versions ?? [], reports: p.reports ?? [],
+    closeChecklist: p.closeChecklist ?? {}, closeNotes: p.closeNotes ?? {}, audit: p.audit ?? [], versions: p.versions ?? [], reports: p.reports ?? [], captable: p.captable ?? emptyCapTable(), valuation: p.valuation ? { inputs: { ...defaultValuation().inputs, ...p.valuation.inputs }, snapshots: p.valuation.snapshots ?? [] } : defaultValuation(),
   };
 }
 
 export const useApp = create<AppState>((set, get) => {
   const audit = (area: string, field: string, from: string, to: string) => {
     const s = get();
+    if (!s.canEdit) return;
     if (s.batchDepth > 0) { set({ batchCount: s.batchCount + 1 }); return; }
     const entries = s.project.audit;
     const last = entries[entries.length - 1];
@@ -103,7 +111,10 @@ export const useApp = create<AppState>((set, get) => {
     const e: AuditEntry = { ts: nowIso(), user: s.user, area, field, from, to };
     set({ project: { ...s.project, audit: [...entries, e].slice(-MAX_AUDIT) } });
   };
-  const touch = (project: Project) => set({ project, dirtySinceFileSave: true });
+  const touch = (project: Project): boolean => {
+    if (!get().canEdit) { get().say('View only. Your role cannot change data.', 'warn'); return false; }
+    set({ project, dirtySinceFileSave: true }); return true;
+  };
 
   return {
     project: newProject(),
@@ -113,6 +124,9 @@ export const useApp = create<AppState>((set, get) => {
     version: '1.0.0',
     page: 'dashboard',
     toast: null,
+    canEdit: true,
+    setCanEdit: (canEdit) => set({ canEdit }),
+    setProjectFromSync: (project) => set({ project }),
     batchDepth: 0, batchCount: 0, batchArea: '',
 
     setPage: (page) => set({ page }),
@@ -211,7 +225,7 @@ export const useApp = create<AppState>((set, get) => {
     saveVersion: (label, approver, changeLog) => {
       const s = get();
       const m = runModel(s.project.inputs);
-      const items = runChecks(s.project.inputs, m, s.project.register, s.project.actuals);
+      const items = runChecks(s.project.inputs, m, s.project.register, s.project.actuals, s.project.captable);
       const snap: VersionSnapshot = {
         id: uid(), ts: nowIso(), label: label.trim() || `Version ${s.project.versions.length + 1}`, approver: approver.trim(), changeLog: changeLog.trim(),
         inputs: structuredClone(s.project.inputs), actuals: structuredClone(s.project.actuals), register: structuredClone(s.project.register),
@@ -232,6 +246,16 @@ export const useApp = create<AppState>((set, get) => {
       touch({ ...s.project, versions: s.project.versions.filter((v) => v.id !== id) });
     },
 
+    setValuation: (v, label) => {
+      const s = get();
+      touch({ ...s.project, valuation: v });
+      audit('Valuation', label, '', '');
+    },
+    setCapTable: (ct, label) => {
+      const s = get();
+      touch({ ...s.project, captable: ct });
+      audit('Cap table', label, '', '');
+    },
     saveReport: (doc) => {
       const s = get();
       const exists = s.project.reports.some((r) => r.id === doc.id);
@@ -265,7 +289,7 @@ export function useDerived() {
   const project = useApp((s) => s.project);
   const { inputs, actuals, register } = project;
   const model = useMemo(() => runModel(inputs), [inputs]);
-  const checks = useMemo(() => runChecks(inputs, model, register, actuals), [inputs, model, register, actuals]);
+  const checks = useMemo(() => runChecks(inputs, model, register, actuals, project.captable), [inputs, model, register, actuals, project.captable]);
   const health = useMemo(() => overallHealth(checks), [checks]);
   const integrity = useMemo(() => integrityOk(checks), [checks]);
   const actualsSummary = useMemo(() => summarizeActuals(actuals, inputs.startYear), [actuals, inputs.startYear]);

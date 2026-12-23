@@ -1,6 +1,6 @@
 import type { Snapshot } from '../advisor/context';
 import type { ChartBlock, ReportOptions, TableBlock } from './types';
-import { cashChart, cashHistoryTable, cashTable, checksTable, evidenceTable, forecastSummary, monthTable, revenueEbitdaChart, revenueMix, scenarioTable, stressTable, varianceTable } from './tables';
+import { valuationEvidence, valuationHistory, valuationRounds, valuationSensitivity, valuationSummary, cashChart, cashHistoryTable, fundingRecon, growthAnnual, growthMonthly, mixPercent, ownershipTable, roundsTable, cashTable, checksTable, evidenceTable, forecastSummary, monthTable, revenueEbitdaChart, revenueMix, scenarioTable, stressTable, varianceTable } from './tables';
 
 export interface SectionDef {
   id: string; title: string; kind: 'narrative' | 'advice' | 'summary'; instruction: string;
@@ -56,6 +56,63 @@ export const TEMPLATES: ReportTemplate[] = [
         tables: (s) => [evidenceTable(s), checksTable(s)] },
       { id: 'recs', title: 'Recommendations', kind: 'advice',
         instruction: 'Give three to five recommendations for the board, each with the reason (with figures from DATA), the main risk, and the evidence that would change the recommendation. Number them.' },
+    ],
+  },
+  {
+    id: 'growth', name: 'Growth and KPI review', blurb: 'Growth rates, margins, mix and tracking against plan.', needsMonth: false,
+    sections: [
+      SUMMARY('three or four sentences on revenue growth, margin direction, and whether growth is keeping pace with the plan.'),
+      { id: 'momentum', title: 'Growth momentum', kind: 'narrative',
+        instruction: 'Describe month-on-month revenue growth, the average of the last three months, and the compound monthly growth rate, using the GROWTH AND PERCENTAGES block. If fewer than two closed months exist, say that actual growth cannot be reported yet and describe the forecast growth instead.',
+        tables: (s) => [growthMonthly(s)] },
+      { id: 'plan', title: 'Tracking against plan', kind: 'narrative',
+        instruction: 'Say whether growth is ahead of, on, or behind the plan using the "Growth against plan" line. Explain the forecast annual growth rates and the monthly growth they imply. If tracking is n/a, say why.',
+        tables: (s) => [growthAnnual(s)] },
+      { id: 'margins', title: 'Margins and cost structure', kind: 'narrative',
+        instruction: 'Describe gross margin, EBITDA margin and payroll plus non-payroll expense as a percentage of revenue, actual and forecast. Say what is driving them.' },
+      { id: 'mix', title: 'Revenue mix and customers', kind: 'narrative',
+        instruction: 'Explain the revenue mix percentages and the concentration in the largest stream. Cover subscriber and API customer growth and revenue per customer where actuals exist.',
+        tables: (s) => [mixPercent(s)] },
+      { id: 'actions', title: 'Recommended actions', kind: 'advice',
+        instruction: 'Recommend three to four actions to protect or improve growth and margins. For each: the action, why (with a figure from DATA), and the evidence that would confirm it worked. Number them.' },
+    ],
+  },
+  {
+    id: 'investor', name: 'Investor update', blurb: 'Traction, outlook, funding, ownership and dilution.', needsMonth: false,
+    sections: [
+      SUMMARY('four sentences covering traction, the financial outlook, the funding position and ownership.'),
+      { id: 'traction', title: 'Traction', kind: 'narrative',
+        instruction: 'Report actual traction from closed months: revenue growth, customer growth and margins. If no months are closed, say that actuals are not yet available and do not substitute forecast figures as results.',
+        tables: (s) => [growthMonthly(s)] },
+      { id: 'outlook', title: 'Financial outlook', kind: 'narrative',
+        instruction: 'Describe the forecast trajectory of revenue, growth rates, margins and EBITDA break-even. Label everything as forecast.',
+        tables: (s) => [forecastSummary(s), growthAnnual(s)], charts: (s) => [revenueEbitdaChart(s)] },
+      { id: 'funding', title: 'Funding and use of cash', kind: 'narrative',
+        instruction: 'Explain the funding in the forecast against the rounds recorded in the Cap table, which are signed or received and which are only planned, and what the cash path and stress tests show. Planned funding is not cash until received.',
+        tables: (s) => [fundingRecon(s), cashTable(s)], charts: (s) => [cashChart(s)] },
+      { id: 'ownership', title: 'Ownership and dilution', kind: 'narrative',
+        instruction: 'Summarise ownership today and if planned rounds complete, the dilution each round causes, the price per share and the implied valuations. If no cap table is recorded, say so plainly.',
+        tables: (s) => [roundsTable(s), ownershipTable(s)] },
+      { id: 'risks', title: 'Risks and evidence', kind: 'narrative',
+        instruction: 'List the main risks: concentration, unevidenced assumptions, funding dependence. One line each with the figure that makes it matter.',
+        tables: (s) => [evidenceTable(s)] },
+    ],
+  },
+  {
+    id: 'valuation', name: 'Valuation memo', blurb: 'Pre-money range, method by method, with evidence quality.', needsMonth: false,
+    sections: [
+      SUMMARY('three or four sentences: the indicative pre-money range, how much weight the evidence deserves, and the single biggest driver. Call it an estimate.'),
+      { id: 'range', title: 'Indicative pre-money range', kind: 'narrative',
+        instruction: 'Explain the blended low, mid and high pre-money, what each method contributes, and why the methods differ. State the implied revenue multiple and the investor ownership at the planned raise. Describe it as an estimate from assumptions, never as a price.',
+        tables: (s) => [valuationSummary(s)] },
+      { id: 'drivers', title: 'What drives the value', kind: 'narrative',
+        instruction: 'Using the sensitivity figures, say which assumptions move the value most and by how much. Say which of them the company can evidence soonest.',
+        tables: (s) => [valuationSensitivity(s)] },
+      { id: 'evidence', title: 'Evidence and reality check', kind: 'narrative',
+        instruction: 'State the evidence-quality rating and what weakens it. Compare the estimate with any recorded priced rounds, and say how the valuation has moved across saved snapshots if there are any. If there are none, say so.',
+        tables: (s) => [valuationEvidence(s), valuationRounds(s), valuationHistory(s)] },
+      { id: 'recs', title: 'Recommendations', kind: 'advice',
+        instruction: 'Recommend three or four steps to firm up the valuation before raising: which assumptions to evidence first, what range is defensible to open with and why, and what would change the view. Number them.' },
     ],
   },
   {

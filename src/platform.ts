@@ -1,6 +1,9 @@
 // Thin wrapper over the Electron bridge, with browser fallbacks so the UI can also run in a plain browser (npm run dev:web).
 export interface OwmBridge {
   exa: ExaBridge;
+  sync: SyncBridge;
+  secure: SecureBridge;
+  chats: ChatsBridge;
   appInfo(): Promise<{ version: string; user: string; platform: string; userData?: string }>;
   autosaveWrite(text: string): Promise<boolean>;
   autosaveRead(): Promise<string | null>;
@@ -12,8 +15,20 @@ export interface OwmBridge {
   reveal(p: string): Promise<void>;
   setTitle(t: string): Promise<void>;
 }
-export interface ExaStatus { adminSet: boolean; configured: boolean; model: string; keyHint: string; unlocked: boolean; encryptionAvailable: boolean; lockedForSeconds: number }
+export interface ExaStatus { syncConfigured?: boolean; adminSet: boolean; configured: boolean; model: string; keyHint: string; unlocked: boolean; encryptionAvailable: boolean; lockedForSeconds: number }
 export type ExaResult<T = object> = ({ ok: true } & T) | { ok: false; code: string; message: string; retryAfter?: number };
+export interface SyncConfig { url: string; anonKey: string }
+export interface SyncBridge {
+  getConfig(): Promise<ExaResult<{ config: SyncConfig | null }>>;
+  saveConfig(a: { url: string; anonKey: string; newPasscode?: string }): Promise<ExaResult<{ status: ExaStatus }>>;
+  clearConfig(): Promise<ExaResult<{ status: ExaStatus }>>;
+}
+export interface SecureBridge {
+  get(name: string): Promise<ExaResult<{ value: string | null }>>;
+  set(name: string, value: string): Promise<ExaResult<{ stored: boolean }>>;
+  remove(name: string): Promise<ExaResult<object>>;
+}
+export interface ChatsBridge { load(): Promise<ExaResult<{ text: string | null; encryption: boolean }>>; save(text: string): Promise<ExaResult<object>> }
 export interface ExaBridge {
   status(): Promise<ExaResult<{ status: ExaStatus }>>;
   setup(a: { passcode: string; apiKey: string; model: string }): Promise<ExaResult<{ status: ExaStatus }>>;
@@ -50,8 +65,12 @@ const fallbackExa: ExaBridge = {
   setup: async () => webOnly, unlock: async () => webOnly, lock: async () => webOnly, save: async () => webOnly, removeKey: async () => webOnly, test: async () => webOnly, diagnose: async () => webOnly,
   chat: async () => webOnly, cancel: async () => {}, onChunk: () => () => {},
 };
+const mem = new Map<string, string>();
 const fallback: OwmBridge = {
   exa: fallbackExa,
+  sync: { getConfig: async () => ({ ok: true, config: (() => { try { const c = localStorage.getItem('owm-sync-config'); return c ? JSON.parse(c) : null; } catch { return null; } })() }), saveConfig: async (a) => { try { localStorage.setItem('owm-sync-config', JSON.stringify({ url: a.url, anonKey: a.anonKey })); } catch { /* ignore */ } return { ok: true, status: (await fallbackExa.status() as never as { status: ExaStatus }).status }; }, clearConfig: async () => { localStorage.removeItem('owm-sync-config'); return { ok: true, status: (await fallbackExa.status() as never as { status: ExaStatus }).status }; } },
+  secure: { get: async (n) => ({ ok: true, value: mem.get(n) ?? null }), set: async (n, v) => { mem.set(n, v); return { ok: true, stored: false }; }, remove: async (n) => { mem.delete(n); return { ok: true }; } },
+  chats: { load: async () => ({ ok: true, text: (() => { try { return localStorage.getItem('owm-chats'); } catch { return null; } })(), encryption: false }), save: async (t) => { try { localStorage.setItem('owm-chats', t); } catch { /* ignore */ } return { ok: true }; } },
   appInfo: async () => ({ version: 'web', user: 'user', platform: 'web' }),
   autosaveWrite: async (t) => { try { localStorage.setItem(LS_KEY, t); } catch { /* quota */ } return true; },
   autosaveRead: async () => { try { return localStorage.getItem(LS_KEY); } catch { return null; } },

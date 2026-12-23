@@ -179,6 +179,31 @@ ipcMain.handle('exa:test', guard(async () => {
 ipcMain.handle('exa:diagnose', guard(async () => ({
   steps: await diagnose({ fetchImpl: exaFetch, baseUrl: exaBase(), apiKey: getVault().getKey(), resolveProxy: (u) => session.defaultSession.resolveProxy(u) }),
 })));
+
+// ---------- Workspace (Supabase) settings, encrypted session store and local chats ----------
+ipcMain.handle('sync:getConfig', guard(() => ({ config: getVault().getSync() })));
+ipcMain.handle('sync:saveConfig', guard((a) => {
+  const v = getVault();
+  if (!v.status().adminSet) v.initAdmin(a && a.newPasscode);
+  v.saveSync(a || {});
+  return { status: v.status() };
+}));
+ipcMain.handle('sync:clearConfig', guard(() => { getVault().clearSync(); return { status: getVault().status() }; }));
+ipcMain.handle('secure:get', guard((a) => ({ value: getVault().secureGet(a && a.name) })));
+ipcMain.handle('secure:set', guard((a) => ({ stored: getVault().secureSet(a && a.name, a && a.value) })));
+ipcMain.handle('secure:remove', guard((a) => { getVault().secureRemove(a && a.name); return {}; }));
+
+const chatsPath = () => path.join(app.getPath('userData'), 'exa-chats.enc');
+ipcMain.handle('chats:load', guard(async () => {
+  try { const buf = await fs.promises.readFile(chatsPath()); return { text: safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(buf) : null, encryption: safeStorage.isEncryptionAvailable() }; }
+  catch { return { text: null, encryption: safeStorage.isEncryptionAvailable() }; }
+}));
+ipcMain.handle('chats:save', guard(async (a) => {
+  if (!safeStorage.isEncryptionAvailable()) { const e = new Error('Secure storage is not available, so chats are not saved on this PC.'); e.code = 'no_encryption'; throw e; }
+  const text = String((a && a.text) || ''); if (text.length > 8_000_000) { const e = new Error('Chat history is too large.'); e.code = 'too_large'; throw e; }
+  const tmp = chatsPath() + '.tmp'; await fs.promises.writeFile(tmp, safeStorage.encryptString(text)); await fs.promises.rename(tmp, chatsPath()); return {};
+}));
+
 ipcMain.handle('exa:cancel', (e, id) => { if (fromWindow(e)) { const c = inflight.get(id); if (c) c.abort(); } });
 ipcMain.handle('exa:chat', async (e, { requestId, messages, maxTokens }) => {
   if (!fromWindow(e)) return { ok: false, code: 'denied', message: 'Not allowed.' };

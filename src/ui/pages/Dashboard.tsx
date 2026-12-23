@@ -22,9 +22,7 @@ export function Dashboard() {
 
   return (
     <>
-      <PageTitle title="Dashboard" right={<Badge sev={health.severity}>{sevLabel(health.severity)} · {health.fails} fail · {health.warns} to review</Badge>}>
-        Headline view of the {m.scenario} case. Illustrative planning assumptions until each is evidenced in the Register.
-      </PageTitle>
+      <PageTitle title="Dashboard" right={<Badge sev={health.severity}>{sevLabel(health.severity)} · {health.fails} fail · {health.warns} to review</Badge>} />
 
       <div className="grid g5 mb">
         <Kpi label={`Revenue ${y[last]}`} value={fmtM(m.pnl.revenue[last], 1)} unit="KESm" note={`CAGR ${fmtPct(m.kpis.revenueCagr, 0)} from ${fmtM(m.pnl.revenue[0], 1)}m in ${y[0]}`} />
@@ -36,7 +34,7 @@ export function Dashboard() {
       </div>
 
       <div className="grid g2 mb">
-        <Card title="Revenue, gross profit and EBITDA" hint="KES millions. The break-even marker shows the first EBITDA-positive year in this scenario.">
+        <Card title="Revenue, gross profit and EBITDA" hint="KES millions">
           <ResponsiveContainer width="100%" height={270}>
             <ComposedChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: -10 }}>
               <CartesianGrid vertical={false} />
@@ -52,7 +50,7 @@ export function Dashboard() {
             </ComposedChart>
           </ResponsiveContainer>
         </Card>
-        <Card title="Cash against the minimum buffer" hint={`Ending cash each year versus the KES ${project.inputs.global.minCash}m minimum. Funding is not cash until received.`}>
+        <Card title="Cash against the minimum buffer" hint={`Against the KES ${project.inputs.global.minCash}m minimum`}>
           <ResponsiveContainer width="100%" height={270}>
             <ComposedChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: -10 }}>
               <CartesianGrid vertical={false} />
@@ -69,7 +67,7 @@ export function Dashboard() {
       </div>
 
       <div className="grid g21 mb">
-        <Card title="Where revenue comes from" hint="Revenue mix by stream, KES millions.">
+        <Card title="Revenue mix" hint="KES millions">
           <ResponsiveContainer width="100%" height={250}>
             <ComposedChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: -10 }}>
               <CartesianGrid vertical={false} />
@@ -81,7 +79,7 @@ export function Dashboard() {
             </ComposedChart>
           </ResponsiveContainer>
         </Card>
-        <Card title="What needs your attention" hint="From the model checks and the register.">
+        <Card title="Needs attention">
           {issues.length === 0 ? <div className="ok" style={{ color: 'var(--ok)' }}>All checks pass.</div> : (
             <div style={{ display: 'grid', gap: 10 }}>
               {issues.slice(0, 5).map((c) => (
@@ -103,7 +101,7 @@ export function Dashboard() {
       )}
 
       <div className="grid g2">
-        <Card title="Scenarios side by side" hint="Same inputs, three cases. Change the scenario using the switch at the top.">
+        <Card title="Scenarios">
           <table className="plain">
             <thead><tr><th>Scenario</th><th className="r">Revenue {y[last]}</th><th className="r">EBITDA {y[last]}</th><th className="r">Lowest cash</th><th className="r">EBITDA +ve</th></tr></thead>
             <tbody>
@@ -122,7 +120,7 @@ export function Dashboard() {
             </tbody>
           </table>
         </Card>
-        <Card title="Funding dependence and actuals" hint="How much the plan leans on money that has not arrived yet.">
+        <Card title="Funding dependence">
           <table className="plain">
             <thead><tr><th>Year</th><th className="r">Ending cash</th><th className="r">If no equity arrives</th></tr></thead>
             <tbody>

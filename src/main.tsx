@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { App } from './ui/App';
 import { normalizeProject, useApp } from './state/store';
 import { bridge } from './platform';
+import { useSync } from './sync/store';
 import './styles.css';
 
 class Boundary extends React.Component<{ children: React.ReactNode }, { err?: Error }> {
@@ -37,6 +38,7 @@ async function boot() {
   });
   useApp.subscribe((s) => { void bridge.setTitle(`Openwist Management Dashboard — ${s.project.name}${s.dirtySinceFileSave ? ' •' : ''}`); });
 
+  void useSync.getState().init();
   ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><Boundary><App /></Boundary></React.StrictMode>);
 }
 void boot();

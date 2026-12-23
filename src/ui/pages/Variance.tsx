@@ -25,14 +25,14 @@ export function Variance() {
   const key = `variance:${v.year}`;
   return (
     <>
-      <PageTitle title="Forecast vs actual">Actual less forecast for fully closed years. Positive cost variance is overspend; for income lines a positive variance is favourable.</PageTitle>
+      <PageTitle title="Forecast vs actual" />
       <div className="row mb wrap">
         <div className="seg">{variance.map((x, i) => <button key={x.year} className={i === yi ? 'on' : ''} onClick={() => setYi(i)}>{x.year}{x.complete ? ' ✓' : ''}</button>)}</div>
         <Badge sev={v.complete ? 'pass' : 'warn'}>{v.status}</Badge>
       </div>
       {!v.complete ? (
         <Card>
-          <Callout tone="warn"><b>{v.status}.</b> {closed} of 12 months are closed for {v.year}. Actual-versus-forecast figures stay blank until every month is closed, because a partial-year actual compared with a full-year forecast creates a misleading signal even when the business is exactly on plan.</Callout>
+          <Callout tone="warn">{closed} of 12 months closed. The comparison unlocks when all 12 are closed.</Callout>
           <div className="bar" style={{ maxWidth: 420 }}><i style={{ width: `${(closed / 12) * 100}%` }} /></div>
           <div className="muted mt" style={{ fontSize: 12 }}>{closed}/12 months closed</div>
         </Card>

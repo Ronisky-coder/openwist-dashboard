@@ -239,4 +239,6 @@ export interface Project {
   audit: AuditEntry[];
   versions: VersionSnapshot[];
   reports: import('../reports/types').ReportDoc[];
+  captable: import('./captable').CapTable;
+  valuation: import('./valuation').ValuationState;
 }

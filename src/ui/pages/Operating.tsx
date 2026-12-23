@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useApp, useDerived } from '../../state/store';
-import { Callout, PageTitle } from '../components/ui';
+import { PageTitle } from '../components/ui';
 import { Grid, type GridRow } from '../components/Grid';
 import { calcRow, F, inputRow, section, type InputSpec } from '../gridBuilders';
 import { useSeriesCommit } from '../useInputs';
@@ -55,10 +55,7 @@ export function Operating() {
   const onCommit = useSeriesCommit(specs, years);
   return (
     <>
-      <PageTitle title="Operating plan">Hiring, loaded employment cost and non-payroll budgets turn into operating expense. Blue cells are inputs; paste a block from Excel to fill several years at once.</PageTitle>
-      <Callout>
-        Use a role-by-role hiring plan in the live model: what work justifies each role, when the person starts and the full employer cost. The year-end headcount method used here is a planning shortcut.
-      </Callout>
+      <PageTitle title="Operating plan" />
       <Grid cols={years.map((y) => ({ header: y }))} rows={rows} labelHeader="Operating plan" onCommit={onCommit} onBulk={(fn) => runBatch(A, fn)} onToast={say} labelWidth={430} />
     </>
   );
