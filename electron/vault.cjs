@@ -52,21 +52,23 @@ function createVault({ dir, safeStorage, now = Date.now }) {
   };
 
 
-  /** Supabase URL and public (anon) key. A service_role / secret key must never be stored in a desktop app. */
-  const checkSync = ({ url, anonKey }) => {
+  /** Supabase URL and public (publishable) key. A service_role / secret key must never be stored in a desktop app. */
+  const checkSync = ({ url, publishableKey }) => {
     const u = String(url || '').trim().replace(/\/+$/, '');
     if (!/^https:\/\/[a-z0-9]{10,40}\.supabase\.co$/.test(u)) throw fail('bad_url', 'Use the project URL from Supabase, like https://abcdefghijklmnopqrst.supabase.co');
-    const k = String(anonKey || '').trim();
-    if (k.length < 20 || /\s/.test(k)) throw fail('bad_anon', 'Paste the anon (public) key from Supabase, Project Settings, API.');
-    if (/^sb_secret_/.test(k)) throw fail('secret_key', 'That is a secret key. Never put it in this app. Use the anon / publishable key.');
+    const k = String(publishableKey || '').trim();
+    if (/\s/.test(k)) throw fail('bad_key', 'Paste the publishable key from Supabase, Settings, API Keys.');
+    if (/^sb_secret_/.test(k)) throw fail('secret_key', 'That is a secret key. Never put it in this app. Use the publishable key (sb_publishable_...).');
+    if (/^sb_publishable_[A-Za-z0-9_-]{16,}$/.test(k)) return { url: u, publishableKey: k };
     const parts = k.split('.');
-    if (parts.length === 3) {
-      try {
-        const role = JSON.parse(Buffer.from(parts[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')).role;
-        if (role === 'service_role') throw fail('secret_key', 'That is the service_role key, which bypasses all security. Never put it in this app. Use the anon key.');
-      } catch (e) { if (e && e.code === 'secret_key') throw e; }
+    if (parts.length === 3) { // legacy anon key, accepted until Supabase retires it
+      let role = null;
+      try { role = JSON.parse(Buffer.from(parts[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')).role; } catch { /* not a JWT */ }
+      if (role === 'service_role') throw fail('secret_key', 'That is the service_role key, which bypasses all security. Never put it in this app. Use the publishable key (sb_publishable_...).');
+      if (role === 'anon') return { url: u, publishableKey: k };
     }
-    return { url: u, anonKey: k };
+    throw fail('bad_key', 'Paste the publishable key (starts with sb_publishable_) from Supabase, Settings, API Keys.');
+
   };
 
   const api = {
@@ -93,7 +95,7 @@ function createVault({ dir, safeStorage, now = Date.now }) {
       if (state.hash) throw fail('already_setup', 'An admin passcode is already set.');
       checkPass(passcode); setPass(passcode); persist(); unlockedUntil = now() + UNLOCK_MS;
     },
-    getSync() { return state.sync && state.sync.url ? { url: state.sync.url, anonKey: state.sync.anonKey } : null; },
+    getSync() { return state.sync && state.sync.url ? { url: state.sync.url, publishableKey: state.sync.publishableKey } : null; },
     saveSync(cfg) { requireAdmin(); state.sync = checkSync(cfg); persist(); unlockedUntil = now() + UNLOCK_MS; },
     clearSync() { requireAdmin(); delete state.sync; delete state.secure; persist(); },
     /** Encrypted storage for the sign-in session. Falls back to nothing (memory only) when OS encryption is unavailable. */

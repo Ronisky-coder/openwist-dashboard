@@ -12,3 +12,13 @@ create or replace function auth.jwt() returns jsonb language sql stable as $$
   select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
 grant usage on schema auth to authenticated, anon;
 do $$ begin if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then create publication supabase_realtime; end if; end $$;
+
+-- Supabase grants every new table in public to anon, authenticated and service_role by default.
+alter default privileges in schema public grant all on tables to anon, authenticated;
+alter default privileges in schema public grant all on functions to anon, authenticated;
+grant usage on schema public to anon, authenticated;
+-- A different app already living in the same project (same table name as one of ours, different shape).
+create table if not exists public.project_docs (id uuid primary key default gen_random_uuid(), project_id uuid, user_id uuid, name text, content text, created_at timestamptz default now());
+insert into public.project_docs (name, content) values ('legacy doc', 'keep me');
+grant select on public.project_docs to anon, authenticated;
+create or replace function public.is_member(o uuid) returns boolean language sql as $$ select true $$;

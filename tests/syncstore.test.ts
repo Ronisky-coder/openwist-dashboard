@@ -23,7 +23,7 @@ const fakeWs = (users: Record<string, { id: string; role: Role }>): WorkspaceLik
   backend: (id) => new MemoryBackend(server, id),
 });
 const USERS = { 'alice@openwist.com': { id: 'u-alice', role: 'owner' as Role }, 'vera@openwist.com': { id: 'u-vera', role: 'viewer' as Role }, 'bob@openwist.com': { id: 'u-bob', role: 'editor' as Role } };
-const cfg = { url: 'https://abcdefghijklmnopqrst.supabase.co', anonKey: 'x'.repeat(30) };
+const cfg = { url: 'https://abcdefghijklmnopqrst.supabase.co', publishableKey: 'x'.repeat(30) };
 
 beforeEach(() => {
   useSync.getState().disconnect(); signedIn = null;

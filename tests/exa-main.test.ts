@@ -199,30 +199,35 @@ describe('workspace settings and encrypted session store', () => {
   it('needs the admin passcode, and the first save can create it', () => {
     const dir = tmp(); const v = createVault({ dir, safeStorage: fakeSafe() });
     expect(v.status().adminSet).toBe(false);
-    expect(() => v.saveSync({ url: URL, anonKey: jwt('anon') })).toThrow(/Admin sign-in/);
+    expect(() => v.saveSync({ url: URL, publishableKey: jwt('anon') })).toThrow(/Admin sign-in/);
     v.initAdmin('correct horse');
     expect(() => v.initAdmin('another one')).toThrow(/already/);
-    v.saveSync({ url: URL + '/', anonKey: jwt('anon') });
-    expect(v.getSync()).toEqual({ url: URL, anonKey: jwt('anon') }); expect(v.status().syncConfigured).toBe(true);
+    v.saveSync({ url: URL + '/', publishableKey: jwt('anon') });
+    expect(v.getSync()).toEqual({ url: URL, publishableKey: jwt('anon') }); expect(v.status().syncConfigured).toBe(true);
     const v2 = createVault({ dir, safeStorage: fakeSafe() });
     expect(v2.getSync()!.url).toBe(URL);
-    expect(() => v2.saveSync({ url: URL, anonKey: jwt('anon') })).toThrow(/Admin sign-in/); // restarted: locked again
+    expect(() => v2.saveSync({ url: URL, publishableKey: jwt('anon') })).toThrow(/Admin sign-in/); // restarted: locked again
   });
   it('accepts the Openwist project URL', async () => {
     const { DEFAULT_WORKSPACE_URL } = await import('../src/config');
     const v = createVault({ dir: tmp(), safeStorage: fakeSafe() }); v.initAdmin('correct horse');
-    v.saveSync({ url: DEFAULT_WORKSPACE_URL, anonKey: jwt('anon') });
+    v.saveSync({ url: DEFAULT_WORKSPACE_URL, publishableKey: jwt('anon') });
     expect(v.getSync()!.url).toBe('https://mupbwrspxmfqsfppxhlc.supabase.co');
   });
   it('refuses a service_role or secret key, and malformed addresses', () => {
     const v = createVault({ dir: tmp(), safeStorage: fakeSafe() }); v.initAdmin('correct horse');
-    expect(() => v.saveSync({ url: URL, anonKey: jwt('service_role') })).toThrow(/service_role/);
-    expect(() => v.saveSync({ url: URL, anonKey: 'sb_secret_abcdefghijklmnopqrstuvwxyz' })).toThrow(/secret key/);
-    expect(() => v.saveSync({ url: 'http://abcdefghijklmnopqrst.supabase.co', anonKey: jwt('anon') })).toThrow(/project URL/);
-    expect(() => v.saveSync({ url: 'https://evil.example.com', anonKey: jwt('anon') })).toThrow(/project URL/);
-    expect(() => v.saveSync({ url: URL, anonKey: 'short' })).toThrow(/anon/);
-    v.saveSync({ url: URL, anonKey: 'sb_publishable_abcdefghijklmnopqrstuvwxyz' });
+    expect(() => v.saveSync({ url: URL, publishableKey: jwt('service_role') })).toThrow(/service_role/);
+    expect(() => v.saveSync({ url: URL, publishableKey: 'sb_secret_abcdefghijklmnopqrstuvwxyz' })).toThrow(/secret key/);
+    expect(() => v.saveSync({ url: 'http://abcdefghijklmnopqrst.supabase.co', publishableKey: jwt('anon') })).toThrow(/project URL/);
+    expect(() => v.saveSync({ url: 'https://evil.example.com', publishableKey: jwt('anon') })).toThrow(/project URL/);
+    expect(() => v.saveSync({ url: URL, publishableKey: 'short' })).toThrow(/publishable/);
+    expect(() => v.saveSync({ url: URL, publishableKey: 'a'.repeat(40) })).toThrow(/publishable/);
+    expect(() => v.saveSync({ url: URL, publishableKey: jwt('authenticated') })).toThrow(/publishable/);
+    expect(() => v.saveSync({ url: URL, publishableKey: 'sb_publishable_short' })).toThrow(/publishable/);
+    v.saveSync({ url: URL, publishableKey: 'sb_publishable_abcdefghijklmnopqrstuvwxyz' });
     expect(v.getSync()).not.toBeNull();
+    v.saveSync({ url: URL, publishableKey: jwt('anon') }); // legacy anon key still accepted during the transition
+    expect(v.getSync()!.publishableKey).toBe(jwt('anon'));
   });
   it('stores the sign-in session encrypted, validates names, and never stores plaintext without OS encryption', () => {
     const dir = tmp(); const v = createVault({ dir, safeStorage: fakeSafe() });
@@ -235,7 +240,7 @@ describe('workspace settings and encrypted session store', () => {
     expect(noEnc.secureSet('sb-session', 'x')).toBe(false); expect(noEnc.secureGet('sb-session')).toBeNull();
   });
   it('clearing the workspace removes the saved session too', () => {
-    const v = createVault({ dir: tmp(), safeStorage: fakeSafe() }); v.initAdmin('correct horse'); v.saveSync({ url: URL, anonKey: jwt('anon') }); v.secureSet('sb-s', 'tok');
+    const v = createVault({ dir: tmp(), safeStorage: fakeSafe() }); v.initAdmin('correct horse'); v.saveSync({ url: URL, publishableKey: jwt('anon') }); v.secureSet('sb-s', 'tok');
     v.clearSync(); expect(v.getSync()).toBeNull(); expect(v.secureGet('sb-s')).toBeNull();
   });
 });

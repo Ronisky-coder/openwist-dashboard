@@ -30,7 +30,7 @@ export interface WorkspaceLike {
 export class Workspace implements WorkspaceLike {
   readonly client: SupabaseClient;
   constructor(cfg: SyncConfig, storage: AuthStorage) {
-    this.client = createClient(cfg.url, cfg.anonKey, { auth: { storage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+    this.client = createClient(cfg.url, cfg.publishableKey, { auth: { storage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
   }
   async session(): Promise<Session | null> { const { data } = await this.client.auth.getSession(); return data.session; }
   onAuth(cb: (s: Session | null) => void) { const { data } = this.client.auth.onAuthStateChange((_e, s) => cb(s)); return () => data.subscription.unsubscribe(); }
@@ -39,19 +39,19 @@ export class Workspace implements WorkspaceLike {
   async signOut() { await this.client.auth.signOut(); }
 
   async myOrgs(): Promise<OrgInfo[]> {
-    const { data, error } = await this.client.from('members').select('role, org:orgs(id, name)');
+    const { data, error } = await this.client.from('owm_members').select('role, org:owm_orgs(id, name)');
     if (error) fail(error, 'Could not load workspaces');
     return (data ?? []).map((r) => { const o = (Array.isArray(r.org) ? r.org[0] : r.org) as { id: string; name: string }; return { id: o.id, name: o.name, role: r.role as Role }; });
   }
-  async createOrg(name: string): Promise<string> { const { data, error } = await this.client.rpc('create_org', { org_name: name }); if (error) throw new Error(error.message); return data as string; }
-  async acceptInvites(): Promise<number> { const { data, error } = await this.client.rpc('accept_invites'); if (error) throw new Error(error.message); return (data as number) ?? 0; }
+  async createOrg(name: string): Promise<string> { const { data, error } = await this.client.rpc('owm_create_org', { org_name: name }); if (error) throw new Error(error.message); return data as string; }
+  async acceptInvites(): Promise<number> { const { data, error } = await this.client.rpc('owm_accept_invites'); if (error) throw new Error(error.message); return (data as number) ?? 0; }
 
-  async members(org: string): Promise<MemberInfo[]> { const { data, error } = await this.client.from('members').select('user_id,email,role').eq('org_id', org).order('created_at'); if (error) fail(error, 'Could not load members'); return (data ?? []) as MemberInfo[]; }
-  async invites(org: string): Promise<InviteInfo[]> { const { data, error } = await this.client.from('invites').select('email,role').eq('org_id', org); if (error) fail(error, 'Could not load invitations'); return (data ?? []) as InviteInfo[]; }
-  async invite(org: string, email: string, role: InviteInfo['role'], me: string) { const { error } = await this.client.from('invites').upsert({ org_id: org, email: email.trim().toLowerCase(), role, invited_by: me }, { onConflict: 'org_id,email' }); if (error) throw new Error(error.message); }
-  async cancelInvite(org: string, email: string) { const { error } = await this.client.from('invites').delete().eq('org_id', org).eq('email', email); if (error) throw new Error(error.message); }
-  async setRole(org: string, user: string, role: Role) { const { error } = await this.client.rpc('set_member_role', { o: org, target: user, new_role: role }); if (error) throw new Error(error.message); }
-  async removeMember(org: string, user: string) { const { error } = await this.client.rpc('remove_member', { o: org, target: user }); if (error) throw new Error(error.message); }
+  async members(org: string): Promise<MemberInfo[]> { const { data, error } = await this.client.from('owm_members').select('user_id,email,role').eq('org_id', org).order('created_at'); if (error) fail(error, 'Could not load members'); return (data ?? []) as MemberInfo[]; }
+  async invites(org: string): Promise<InviteInfo[]> { const { data, error } = await this.client.from('owm_invites').select('email,role').eq('org_id', org); if (error) fail(error, 'Could not load invitations'); return (data ?? []) as InviteInfo[]; }
+  async invite(org: string, email: string, role: InviteInfo['role'], me: string) { const { error } = await this.client.from('owm_invites').upsert({ org_id: org, email: email.trim().toLowerCase(), role, invited_by: me }, { onConflict: 'org_id,email' }); if (error) throw new Error(error.message); }
+  async cancelInvite(org: string, email: string) { const { error } = await this.client.from('owm_invites').delete().eq('org_id', org).eq('email', email); if (error) throw new Error(error.message); }
+  async setRole(org: string, user: string, role: Role) { const { error } = await this.client.rpc('owm_set_member_role', { o: org, target: user, new_role: role }); if (error) throw new Error(error.message); }
+  async removeMember(org: string, user: string) { const { error } = await this.client.rpc('owm_remove_member', { o: org, target: user }); if (error) throw new Error(error.message); }
 
   backend(userId: string): SupabaseBackend { return new SupabaseBackend(this.client, userId); }
 }
@@ -62,14 +62,14 @@ export class SupabaseBackend implements SyncBackend {
   async fetchDocs(org: string): Promise<DocRow[]> {
     const out: DocRow[] = [];
     for (let from = 0; ; from += 1000) { // PostgREST returns at most 1000 rows per request
-      const { data, error } = await this.c.from('project_docs').select('key,data,version,updated_by').eq('org_id', org).order('key').range(from, from + 999);
+      const { data, error } = await this.c.from('owm_project_docs').select('key,data,version,updated_by').eq('org_id', org).order('key').range(from, from + 999);
       if (error) fail(error, 'Could not read the workspace');
       out.push(...((data ?? []) as DocRow[]));
       if (!data || data.length < 1000) break;
     }
     return out;
   }
-  private async call(fn: 'save_doc' | 'delete_doc', args: Record<string, unknown>): Promise<SaveResult> {
+  private async call(fn: 'owm_save_doc' | 'owm_delete_doc', args: Record<string, unknown>): Promise<SaveResult> {
     const { data, error } = await this.c.rpc(fn, args);
     if (error) fail(error, 'Save failed');
     const r = data as { ok: boolean; version?: number; conflict?: boolean; data?: unknown; error?: string };
@@ -77,12 +77,12 @@ export class SupabaseBackend implements SyncBackend {
     if (r.conflict) return { ok: false, conflict: true, version: r.version ?? 0, data: r.data ?? null };
     return { ok: false, error: r.error ?? 'error' };
   }
-  saveDoc(org: string, key: string, data: unknown, expected: number) { return this.call('save_doc', { o: org, k: key, new_data: data, expected }); }
-  deleteDoc(org: string, key: string, expected: number) { return this.call('delete_doc', { o: org, k: key, expected }); }
+  saveDoc(org: string, key: string, data: unknown, expected: number) { return this.call('owm_save_doc', { o: org, k: key, new_data: data, expected }); }
+  deleteDoc(org: string, key: string, expected: number) { return this.call('owm_delete_doc', { o: org, k: key, expected }); }
 
   subscribe(org: string, onChange: (c: DocChange) => void, onState?: (s: 'live' | 'down') => void) {
     const ch = this.c.channel(`owm-docs-${org}-${Math.random().toString(36).slice(2, 8)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'project_docs', filter: `org_id=eq.${org}` }, (p) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'owm_project_docs', filter: `org_id=eq.${org}` }, (p) => {
         const n = p.new as Partial<DocRow> & { key?: string }; const o = p.old as { key?: string };
         if (p.eventType === 'DELETE') { if (o?.key) onChange({ key: o.key, deleted: true, version: 0 }); }
         else if (n?.key !== undefined && n.version !== undefined) onChange({ key: n.key, data: n.data, version: n.version, updated_by: n.updated_by });
@@ -92,23 +92,23 @@ export class SupabaseBackend implements SyncBackend {
   }
 
   async fetchAudit(org: string, limit: number): Promise<RemoteAudit[]> {
-    const { data, error } = await this.c.from('audit_log').select('ts,user_email,area,field,from_val,to_val').eq('org_id', org).order('ts', { ascending: false }).limit(limit);
+    const { data, error } = await this.c.from('owm_audit_log').select('ts,user_email,area,field,from_val,to_val').eq('org_id', org).order('ts', { ascending: false }).limit(limit);
     if (error) fail(error, 'Could not read the audit trail');
     return (data ?? []).reverse().map((r) => ({ ts: r.ts as string, user: (r.user_email as string) ?? '', area: r.area as string, field: r.field as string, from: (r.from_val as string) ?? '', to: (r.to_val as string) ?? '' }));
   }
   async pushAudit(org: string, entries: RemoteAudit[]) {
     for (const part of chunks(entries, 100)) {
-      const { error } = await this.c.from('audit_log').insert(part.map((e) => ({ org_id: org, user_id: this.userId, user_email: e.user, ts: e.ts, area: e.area, field: e.field, from_val: e.from, to_val: e.to })));
+      const { error } = await this.c.from('owm_audit_log').insert(part.map((e) => ({ org_id: org, user_id: this.userId, user_email: e.user, ts: e.ts, area: e.area, field: e.field, from_val: e.from, to_val: e.to })));
       if (error) fail(error, 'Could not save the audit trail');
     }
   }
   async fetchVersions(org: string): Promise<RemoteVersion[]> {
-    const { data, error } = await this.c.from('versions').select('client_id,label,approver,change_log,created_at,snapshot').eq('org_id', org).order('created_at', { ascending: false }).limit(100);
+    const { data, error } = await this.c.from('owm_versions').select('client_id,label,approver,change_log,created_at,snapshot').eq('org_id', org).order('created_at', { ascending: false }).limit(100);
     if (error) fail(error, 'Could not read saved versions');
     return (data ?? []).map((r) => ({ id: r.client_id as string, ts: r.created_at as string, label: r.label as string, approver: (r.approver as string) ?? '', changeLog: (r.change_log as string) ?? '', snapshot: r.snapshot }));
   }
   async pushVersion(org: string, v: RemoteVersion) {
-    const { error } = await this.c.from('versions').insert({ org_id: org, client_id: v.id, label: v.label, approver: v.approver, change_log: v.changeLog, created_by: this.userId, created_at: v.ts, snapshot: v.snapshot });
+    const { error } = await this.c.from('owm_versions').insert({ org_id: org, client_id: v.id, label: v.label, approver: v.approver, change_log: v.changeLog, created_by: this.userId, created_at: v.ts, snapshot: v.snapshot });
     if (error && error.code !== '23505') fail(error, 'Could not save the version'); // 23505: already stored
   }
 }

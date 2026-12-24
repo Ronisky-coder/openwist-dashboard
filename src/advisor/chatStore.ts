@@ -47,29 +47,29 @@ export class WorkspaceChatStore implements ChatStore {
   kind = 'workspace' as const;
   constructor(private c: SupabaseClient, private org: string, private me: string) {}
   async list(scope: 'mine' | 'all' = 'mine') {
-    let q = this.c.from('exa_chats').select('id,title,created_at,updated_at,user_id').eq('org_id', this.org).order('updated_at', { ascending: false }).limit(100);
+    let q = this.c.from('owm_exa_chats').select('id,title,created_at,updated_at,user_id').eq('org_id', this.org).order('updated_at', { ascending: false }).limit(100);
     if (scope === 'mine') q = q.eq('user_id', this.me);
     const { data, error } = await q; if (error) throw new Error(error.message);
     return (data ?? []).map((r) => ({ id: r.id as string, title: r.title as string, createdAt: r.created_at as string, updatedAt: r.updated_at as string, mine: r.user_id === this.me }));
   }
   async load(id: string) {
-    const { data, error } = await this.c.from('exa_messages').select('id,role,content,meta,created_at').eq('chat_id', id).order('created_at').limit(500);
+    const { data, error } = await this.c.from('owm_exa_messages').select('id,role,content,meta,created_at').eq('chat_id', id).order('created_at').limit(500);
     if (error) throw new Error(error.message);
     return (data ?? []).map((r) => ({ id: r.id as string, role: r.role as 'user' | 'assistant', content: r.content as string, ts: r.created_at as string, meta: (r.meta as { label?: string })?.label }));
   }
   async create(title: string) {
-    const { data, error } = await this.c.from('exa_chats').insert({ org_id: this.org, user_id: this.me, title: chatTitle(title) }).select('id,title,created_at,updated_at').single();
+    const { data, error } = await this.c.from('owm_exa_chats').insert({ org_id: this.org, user_id: this.me, title: chatTitle(title) }).select('id,title,created_at,updated_at').single();
     if (error) throw new Error(error.message);
     return { id: data.id as string, title: data.title as string, createdAt: data.created_at as string, updatedAt: data.updated_at as string, mine: true };
   }
   async append(chatId: string, msgs: StoredMsg[]) {
     if (!msgs.length) return;
     // A client-made id keeps retries from duplicating messages.
-    const { error } = await this.c.from('exa_messages').upsert(msgs.map((m) => ({ id: toUuid(m.id), chat_id: chatId, org_id: this.org, user_id: this.me, role: m.role, content: m.content.slice(0, MAX_CONTENT), meta: { label: m.meta ?? '' }, created_at: m.ts })), { onConflict: 'id', ignoreDuplicates: true });
+    const { error } = await this.c.from('owm_exa_messages').upsert(msgs.map((m) => ({ id: toUuid(m.id), chat_id: chatId, org_id: this.org, user_id: this.me, role: m.role, content: m.content.slice(0, MAX_CONTENT), meta: { label: m.meta ?? '' }, created_at: m.ts })), { onConflict: 'id', ignoreDuplicates: true });
     if (error) throw new Error(error.message);
-    await this.c.from('exa_chats').update({ updated_at: new Date().toISOString() }).eq('id', chatId);
+    await this.c.from('owm_exa_chats').update({ updated_at: new Date().toISOString() }).eq('id', chatId);
   }
-  async remove(id: string) { const { error } = await this.c.from('exa_chats').delete().eq('id', id); if (error) throw new Error(error.message); }
+  async remove(id: string) { const { error } = await this.c.from('owm_exa_chats').delete().eq('id', id); if (error) throw new Error(error.message); }
 }
 /** Deterministic UUID-shaped id from any string, so a message keeps one id across retries. */
 export function toUuid(s: string): string {

@@ -17,10 +17,10 @@ export interface OwmBridge {
 }
 export interface ExaStatus { syncConfigured?: boolean; adminSet: boolean; configured: boolean; model: string; keyHint: string; unlocked: boolean; encryptionAvailable: boolean; lockedForSeconds: number }
 export type ExaResult<T = object> = ({ ok: true } & T) | { ok: false; code: string; message: string; retryAfter?: number };
-export interface SyncConfig { url: string; anonKey: string }
+export interface SyncConfig { url: string; publishableKey: string }
 export interface SyncBridge {
   getConfig(): Promise<ExaResult<{ config: SyncConfig | null }>>;
-  saveConfig(a: { url: string; anonKey: string; newPasscode?: string }): Promise<ExaResult<{ status: ExaStatus }>>;
+  saveConfig(a: { url: string; publishableKey: string; newPasscode?: string }): Promise<ExaResult<{ status: ExaStatus }>>;
   clearConfig(): Promise<ExaResult<{ status: ExaStatus }>>;
 }
 export interface SecureBridge {
@@ -68,7 +68,7 @@ const fallbackExa: ExaBridge = {
 const mem = new Map<string, string>();
 const fallback: OwmBridge = {
   exa: fallbackExa,
-  sync: { getConfig: async () => ({ ok: true, config: (() => { try { const c = localStorage.getItem('owm-sync-config'); return c ? JSON.parse(c) : null; } catch { return null; } })() }), saveConfig: async (a) => { try { localStorage.setItem('owm-sync-config', JSON.stringify({ url: a.url, anonKey: a.anonKey })); } catch { /* ignore */ } return { ok: true, status: (await fallbackExa.status() as never as { status: ExaStatus }).status }; }, clearConfig: async () => { localStorage.removeItem('owm-sync-config'); return { ok: true, status: (await fallbackExa.status() as never as { status: ExaStatus }).status }; } },
+  sync: { getConfig: async () => ({ ok: true, config: (() => { try { const c = localStorage.getItem('owm-sync-config'); return c ? JSON.parse(c) : null; } catch { return null; } })() }), saveConfig: async (a) => { try { localStorage.setItem('owm-sync-config', JSON.stringify({ url: a.url, publishableKey: a.publishableKey })); } catch { /* ignore */ } return { ok: true, status: (await fallbackExa.status() as never as { status: ExaStatus }).status }; }, clearConfig: async () => { localStorage.removeItem('owm-sync-config'); return { ok: true, status: (await fallbackExa.status() as never as { status: ExaStatus }).status }; } },
   secure: { get: async (n) => ({ ok: true, value: mem.get(n) ?? null }), set: async (n, v) => { mem.set(n, v); return { ok: true, stored: false }; }, remove: async (n) => { mem.delete(n); return { ok: true }; } },
   chats: { load: async () => ({ ok: true, text: (() => { try { return localStorage.getItem('owm-chats'); } catch { return null; } })(), encryption: false }), save: async (t) => { try { localStorage.setItem('owm-chats', t); } catch { /* ignore */ } return { ok: true }; } },
   appInfo: async () => ({ version: 'web', user: 'user', platform: 'web' }),

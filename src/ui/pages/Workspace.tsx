@@ -17,7 +17,7 @@ function Connect() {
   const save = async () => {
     setBusy(true); setMsg('');
     if (adminSet) { const u = await bridge.exa.unlock(f.pass); if (!u.ok) { setMsg(u.message); setBusy(false); return; } }
-    const r = await bridge.sync.saveConfig({ url: f.url, anonKey: f.key, newPasscode: adminSet ? undefined : f.pass });
+    const r = await bridge.sync.saveConfig({ url: f.url, publishableKey: f.key, newPasscode: adminSet ? undefined : f.pass });
     setBusy(false);
     if (!r.ok) { setMsg(r.message); return; }
     setF({ url: DEFAULT_WORKSPACE_URL, key: '', pass: '' }); await init();
@@ -26,7 +26,7 @@ function Connect() {
     <Card title="Connect a workspace" className="ws-card">
       <div className="ws-form">
         <label><span>Project URL</span><input className="in" placeholder="https://xxxxxxxxxxxxxxxxxxxx.supabase.co" value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} spellCheck={false} /></label>
-        <label><span>Anon (public) key</span><input className="in" type="password" autoComplete="off" value={f.key} onChange={(e) => setF({ ...f, key: e.target.value })} spellCheck={false} /></label>
+        <label><span>Publishable key</span><input className="in" type="password" autoComplete="off" placeholder="sb_publishable_…" value={f.key} onChange={(e) => setF({ ...f, key: e.target.value })} spellCheck={false} /></label>
         <label><span>{adminSet ? 'Admin passcode' : 'New admin passcode'}</span><input className="in" type="password" autoComplete="off" placeholder={adminSet ? '' : 'At least 8 characters'} value={f.pass} onChange={(e) => setF({ ...f, pass: e.target.value })} /></label>
         {msg && <div className="exa-form-msg bad">{msg}</div>}
         <button className="btn primary" disabled={busy || !f.url || !f.key || f.pass.length < 8} onClick={() => void save()}>Connect</button>
